@@ -13,6 +13,9 @@ public class BuildingMaterial : NetworkBehaviour
     [SerializeField] Material blue;
 
     private Renderer[] modelRenderers;
+    private Vector3 normalLocalPosition;
+    private float modelHeight;
+    private bool modelBuildDataInitialized;
 
     public override void OnNetworkSpawn()
     {
@@ -21,20 +24,69 @@ public class BuildingMaterial : NetworkBehaviour
 
     void Start()
     {
-        if (model != null)
-        {
-            modelRenderers = model.GetComponentsInChildren<Renderer>(true);
+        InitializeModelBuildData();
+    }
 
-            if (modelRenderers.Length == 0)
+    private void InitializeModelBuildData()
+    {
+        if (modelBuildDataInitialized || model == null)
             {
-                Renderer mainRenderer = model.GetComponent<Renderer>();
-
-                if (mainRenderer != null)
-                {
-                    modelRenderers = new Renderer[] { mainRenderer };
-                }
+                Debug.LogWarning("[BuildingMaterial] Nemá žádný model nebo už byl inicializován");
+                return;
             }
+
+        normalLocalPosition = model.transform.localPosition;
+        modelRenderers = model.GetComponentsInChildren<Renderer>(true);
+
+        if (modelRenderers.Length == 0)
+        {
+            Debug.LogWarning("[BuildingMaterial] Model nemá žádný Renderer, nelze zjistit jeho výšku.", model);
+            modelBuildDataInitialized = true;
+            return;
         }
+
+        // Bounds je ohraničující krabice kolem Rendereru. Začneme první krabicí
+        // a postupně ji rozšíříme tak, aby zahrnovala všechny části modelu.
+        Bounds modelBounds = modelRenderers[0].bounds;
+        for (int i = 1; i < modelRenderers.Length; i++)
+        {
+            if (modelRenderers[i] != null)
+                modelBounds.Encapsulate(modelRenderers[i].bounds);
+        }
+
+        // size.y je celková výška této krabice ve světových jednotkách.
+        modelHeight = modelBounds.size.y;
+        modelBuildDataInitialized = true;
+        Debug.Log($"[BuildingMaterial] Proběhla inicializace build data modelu");
+    }
+
+    /// <summary>
+    /// Nastaví, jaká část výšky modelu má být nad zemí.
+    /// 100 = běžná poloha, 50 = polovina modelu pod zemí.
+    /// </summary>
+    [ClientRpc]
+    public void SetBuildPercentClientRpc(int percent)
+    {
+        if (model == null)
+            {
+                Debug.Log($"[BuildingMaterial] Nemá žádný přiřazený model");
+                return;
+            }
+
+        InitializeModelBuildData();
+        if (modelHeight <= 0f)
+            {
+                Debug.Log($"[BuildingMaterial] Výška modelu je menší než nebo stejná než 0");
+                return;
+            }
+
+        percent = Mathf.Clamp(percent, 0, 100);
+        float fractionAboveGround = percent / 100f;
+        float distanceToLower = modelHeight * (1f - fractionAboveGround);
+
+        // Používáme původní pozici, aby se posun při opakovaném volání nesčítal.
+        model.transform.localPosition = normalLocalPosition + Vector3.down * distanceToLower;
+        Debug.Log($"[BuildingMaterial] Výška modelu nad zemí nastavena na {percent} procent");
     }
 
     // Ghost není síťový objekt, proto ho inicializuje placement controller přímo.

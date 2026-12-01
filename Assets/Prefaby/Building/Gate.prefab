@@ -123,6 +123,8 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   visibilityMap: {fileID: 5870047829722717862}
+  BuildingObstacle: {fileID: 0}
+  troopVisibilityScanInterval: 0.25
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
@@ -359,6 +361,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: TroopMap
       objectReference: {fileID: 0}
+    - target: {fileID: 6217354920360164800, guid: 6233cb6f58ad58441a7f18b4d2e5b548, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -441,6 +447,10 @@ PrefabInstance:
     - target: {fileID: 919132149155446097, guid: becd56a1a85cab5418d6d8d1374b3f09, type: 3}
       propertyPath: m_Name
       value: Meshy_AI_Titan_Gate_1019184105_texture
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: becd56a1a85cab5418d6d8d1374b3f09, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -565,5 +575,3 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: ad8c3494869abc64b897db5681111538, type: 3}
   m_PrefabInstance: {fileID: 7369050228231079415}
   m_PrefabAsset: {fileID: 0}
-
-

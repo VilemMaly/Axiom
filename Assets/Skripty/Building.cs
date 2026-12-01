@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.AI;
 
 [RequireComponent(typeof(BuildingMaterial))]
 public abstract class Building : NetworkBehaviour, IDamageable
@@ -31,7 +32,12 @@ public abstract class Building : NetworkBehaviour, IDamageable
     private bool IsDestroyed = false;
     public NetworkVariable<bool> isVisible = new(false, writePerm: NetworkVariableWritePermission.Server);
     private StatusBar statusBar = null;
+    private bool isVisibleToClient = true;
     public GameObject visibilityMap;
+    [SerializeField] private NavMeshObstacle BuildingObstacle;
+    [SerializeField, Min(0.05f)] private float troopVisibilityScanInterval = 0.25f;
+    private readonly HashSet<Troop> troopsVisibleToThisBuilding = new();
+    private float nextTroopVisibilityScanTime;
 
     public enum BuildingType
     {
@@ -104,10 +110,27 @@ public abstract class Building : NetworkBehaviour, IDamageable
             }
 
             OnBuilt();
+
+            // Dokončení musí nastavit základní stav nezávisle na tom, jestli
+            // konkrétní budova přepisuje OnBuilt() a volá base.OnBuilt().
+            if (IsServer)
+            {
+                Health.Value = MaxHealth;
+                UpdateBuildingObstacle();
+            }
         }
 
         if (!IsServer)
             return;
+
+        if(RequiredCorium <= 0)
+        {
+            buildingMaterial.SetBuildPercentClientRpc(100);      
+        }
+        else
+        {
+            buildingMaterial.SetBuildPercentClientRpc(5+ (int) ( (float) ((float)StoredCorium.Value/(float)RequiredCorium)*100));
+        }
 
         if (IsConstructionComplete.Value)
             return;
@@ -122,8 +145,11 @@ public abstract class Building : NetworkBehaviour, IDamageable
         {
             Destroy(visibilityMap);
         }
-        if (IsServer)
-            Health.Value = MaxHealth;
+        BuildingObstacle = GetComponent<NavMeshObstacle>();
+        if (BuildingObstacle != null)
+            BuildingObstacle.enabled = false;
+
+        IsConstructionComplete.OnValueChanged += OnConstructionCompleteChanged;
 
         if (IsServer)
         {
@@ -175,7 +201,10 @@ public abstract class Building : NetworkBehaviour, IDamageable
         if(IsServer)
         {
             ReceiveCorium(0);
+            Health.Value = IsConstructionComplete.Value ? MaxHealth : 1;
         }
+
+        UpdateBuildingObstacle();
         
         
         Debug.Log(
@@ -187,6 +216,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
         if(GetComponent<BuildingSpawner>() != null)
         {
             statusBar = GetComponent<BuildingSpawner>().troopLoading;
+            UpdateStatusBarVisibility();
         }
 
         if(IsServer)
@@ -198,6 +228,8 @@ public abstract class Building : NetworkBehaviour, IDamageable
 
     public override void OnNetworkDespawn()
     {
+        ClearBuildingTroopVisibility();
+        IsConstructionComplete.OnValueChanged -= OnConstructionCompleteChanged;
         onDestroy();
         IsOperational = false;
         // OnNetworkDespawn can run as part of disconnect cleanup, after the
@@ -227,6 +259,28 @@ public abstract class Building : NetworkBehaviour, IDamageable
     }
     public virtual void OnBuilt()
     {
+        UpdateBuildingObstacle();
+    }
+
+    private void OnConstructionCompleteChanged(bool previousValue, bool newValue)
+    {
+        UpdateBuildingObstacle();
+        UpdateStatusBarVisibility();
+    }
+
+    private void UpdateStatusBarVisibility()
+    {
+        if (statusBar == null || statusBar.pivot == null)
+            return;
+
+        statusBar.pivot.gameObject.SetActive(
+            IsConstructionComplete.Value && (IsOwner || isVisibleToClient));
+    }
+
+    private void UpdateBuildingObstacle()
+    {
+        if (BuildingObstacle != null)
+            BuildingObstacle.enabled = IsConstructionComplete.Value;
     }
 
     /// <summary>Called by the server when research grants this building an upgrade tier.</summary>
@@ -237,12 +291,10 @@ public abstract class Building : NetworkBehaviour, IDamageable
     [ClientRpc]
     public virtual void ChangeVisibilityClientRpc(bool IsVisible)
     {
+        isVisibleToClient = IsVisible;
         if(IsOwner)
             return;
-        if(statusBar != null)
-        {
-            statusBar.pivot.gameObject.SetActive(IsVisible);
-        } 
+        UpdateStatusBarVisibility();
         buildingMaterial.model.SetActive(IsVisible);
         
     }
@@ -309,6 +361,8 @@ public abstract class Building : NetworkBehaviour, IDamageable
         if (!IsServer)
             return;
 
+        UpdateBuildingTroopVisibility();
+
         if (!IsConstructionComplete.Value)
         {
             IsOperational = false;
@@ -344,6 +398,69 @@ public abstract class Building : NetworkBehaviour, IDamageable
         {
             UpdateBuilding();
         }
+    }
+
+    private void UpdateBuildingTroopVisibility()
+    {
+        bool canSeeTroops = IsConstructionComplete.Value && IsOperational && SightRange > 0f;
+        if (!canSeeTroops)
+        {
+            ClearBuildingTroopVisibility();
+            return;
+        }
+
+        if (Time.time < nextTroopVisibilityScanTime)
+            return;
+
+        nextTroopVisibilityScanTime = Time.time + troopVisibilityScanInterval;
+        Collider[] hits = Physics.OverlapSphere(
+            transform.position,
+            SightRange,
+            ~0,
+            QueryTriggerInteraction.Collide);
+
+        HashSet<Troop> troopsInSight = new();
+        foreach (Collider hit in hits)
+        {
+            if (hit == null)
+                continue;
+
+            Troop troop = hit.GetComponentInParent<Troop>();
+            if (troop == null || troop.OwnerClientId == OwnerClientId || troop.Health.Value <= 0)
+                continue;
+
+            troopsInSight.Add(troop);
+            if (troopsVisibleToThisBuilding.Add(troop))
+                troop.SetBuildingVisionForClient(NetworkObjectId, OwnerClientId, true);
+        }
+
+        List<Troop> noLongerInSight = new();
+        foreach (Troop troop in troopsVisibleToThisBuilding)
+        {
+            if (troop == null || !troopsInSight.Contains(troop))
+                noLongerInSight.Add(troop);
+        }
+
+        foreach (Troop troop in noLongerInSight)
+        {
+            troopsVisibleToThisBuilding.Remove(troop);
+            if (troop != null)
+                troop.SetBuildingVisionForClient(NetworkObjectId, OwnerClientId, false);
+        }
+    }
+
+    private void ClearBuildingTroopVisibility()
+    {
+        if (troopsVisibleToThisBuilding.Count == 0)
+            return;
+
+        foreach (Troop troop in troopsVisibleToThisBuilding)
+        {
+            if (troop != null)
+                troop.SetBuildingVisionForClient(NetworkObjectId, OwnerClientId, false);
+        }
+
+        troopsVisibleToThisBuilding.Clear();
     }
 
     private void UpdateOperation()

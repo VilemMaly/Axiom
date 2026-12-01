@@ -123,6 +123,7 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     
 
     private List<Building> buildingsInRange = new();
+    private readonly HashSet<ulong> buildingVisionSources = new();
     private readonly Collider[] buildingResults = new Collider[64];
     private float nextBuildingScan;
 
@@ -757,10 +758,51 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         if(IsOwner)
             return;
 
-        statusBar.pivot.gameObject.SetActive(IsVisible);
-        troopMaterial.model.SetActive(IsVisible);
-        
-        
+        SetVisibilityLocally(IsVisible || buildingVisionSources.Count > 0);
+    }
+
+    /// <summary>Sets this troop visible only to a building owner's client.</summary>
+    public void SetBuildingVisionForClient(ulong sourceNetworkObjectId, ulong viewerClientId, bool visible)
+    {
+        if (!IsServer || viewerClientId == OwnerClientId || NetworkManager.Singleton == null ||
+            !NetworkManager.Singleton.ConnectedClients.ContainsKey(viewerClientId))
+            return;
+
+        ClientRpcParams rpcParams = new ClientRpcParams
+        {
+            Send = new ClientRpcSendParams
+            {
+                TargetClientIds = new[] { viewerClientId }
+            }
+        };
+
+        SetBuildingVisionClientRpc(sourceNetworkObjectId, visible, rpcParams);
+    }
+
+    [ClientRpc]
+    private void SetBuildingVisionClientRpc(
+        ulong sourceNetworkObjectId,
+        bool visible,
+        ClientRpcParams clientRpcParams = default)
+    {
+        if (IsOwner)
+            return;
+
+        if (visible)
+            buildingVisionSources.Add(sourceNetworkObjectId);
+        else
+            buildingVisionSources.Remove(sourceNetworkObjectId);
+
+        SetVisibilityLocally(isVisible.Value || buildingVisionSources.Count > 0);
+    }
+
+    private void SetVisibilityLocally(bool visible)
+    {
+        if (statusBar != null && statusBar.pivot != null)
+            statusBar.pivot.gameObject.SetActive(visible);
+
+        if (troopMaterial != null && troopMaterial.model != null)
+            troopMaterial.model.SetActive(visible);
     }
     private void Update()
     {

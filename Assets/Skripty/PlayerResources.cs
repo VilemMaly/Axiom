@@ -29,19 +29,20 @@ public class PlayerResources : NetworkBehaviour
     private int lastEnergyValue;
     public override void OnNetworkSpawn()
     {
-        // HUD vidí jen vlastník, ne soupeř
-        if (!IsOwner)
-        {
-            hudRoot.SetActive(false);
-            return;
-        }
 
-            if (IsServer)
+        if (IsServer)
         {
             Corium.Value = startingCorium;
             Energy.Value = startingEnergy;
             MaxCorium.Value = startingCorium;
             MaxEnergy.Value = startingEnergy;
+        }
+
+        // HUD vidí jen vlastník, ne soupeř
+        if (!IsOwner)
+        {
+            hudRoot.SetActive(false);
+            return;
         }
 
         Corium.OnValueChanged += (_, _) => UpdateCoriumText();

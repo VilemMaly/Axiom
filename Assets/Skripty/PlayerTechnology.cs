@@ -43,6 +43,8 @@ public class PlayerTechnology : NetworkBehaviour
     private float researchProgressSeconds;
     private ResearchDefinition activeResearch;
     private ResearchUiController researchUiController;
+    public TroopUIController TroopUI;
+    [SerializeField] private BuildingMenuUI buildingMenuUI;
 
     /// <summary>Aktuální síťový stav doktríny. Pouze pro čtení.</summary>
     public DoctrineType SelectedDoctrineValue => selectedDoctrine.Value;
@@ -70,6 +72,8 @@ public class PlayerTechnology : NetworkBehaviour
 
         playerResources = GetComponent<PlayerResources>();
         researchUiController = GetComponent<ResearchUiController>();
+        if (buildingMenuUI == null)
+            buildingMenuUI = GetComponentInChildren<BuildingMenuUI>(true);
 
         if (IsServer)
         {
@@ -546,6 +550,23 @@ public class PlayerTechnology : NetworkBehaviour
         if (research != null && !IsResearchUnlocked(researchId))
             unlockedResearches.Add(research);
         Debug.Log("Výzkum přidán na klientu");
+
+        foreach(TroopType type in System.Enum.GetValues(typeof(TroopType)))
+        {
+            if(CheckTroopResearched(type))
+            {
+                TroopUI.UnlockTroop(type);
+            }
+        }
+
+        if (buildingMenuUI == null)
+            buildingMenuUI = GetComponentInChildren<BuildingMenuUI>(true);
+
+        if (research != null && buildingMenuUI != null)
+        {
+            foreach (Building.BuildingType type in research.UnlockedBuildings)
+                buildingMenuUI.UnlockBuilding(type);
+        }
     }
 
     private ResearchDefinition FindResearch(int researchId)
@@ -619,17 +640,43 @@ public class PlayerTechnology : NetworkBehaviour
         return false;
     }
 
-        public bool CheckBuildingResearched(Building building)
+    public bool CheckTroopResearched(TroopType troopType)
     {
         if(!IsServer)
             return false;
         foreach(ResearchDefinition research in unlockedResearches)
         {
+            if(research.UnlockedTroops.Count > 0)
+            {
+                foreach(TroopType unlockedTroop in research.UnlockedTroops)
+                {
+                    if(troopType == unlockedTroop)
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public bool CheckBuildingResearched(Building building)
+    {
+        return building != null && CheckBuildingResearched(building.Type);
+    }
+
+    public bool CheckBuildingResearched(Building.BuildingType buildingType)
+    {
+        foreach(ResearchDefinition research in unlockedResearches)
+        {
+            if (research == null || research.UnlockedBuildings == null)
+                continue;
+
             if(research.UnlockedBuildings.Count > 0)
             {
                 foreach(Building.BuildingType unlockedBuilding in research.UnlockedBuildings)
                 {
-                    if(building.Type == unlockedBuilding)
+                    if(buildingType == unlockedBuilding)
                     {
                         return true;
                     }

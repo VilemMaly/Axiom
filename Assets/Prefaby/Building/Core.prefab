@@ -247,6 +247,8 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   visibilityMap: {fileID: 5706781422011511502}
+  BuildingObstacle: {fileID: 0}
+  troopVisibilityScanInterval: 0.25
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
@@ -684,6 +686,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: TroopMap
       objectReference: {fileID: 0}
+    - target: {fileID: 6217354920360164800, guid: 6233cb6f58ad58441a7f18b4d2e5b548, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -699,5 +705,3 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 6217354920360164800, guid: 6233cb6f58ad58441a7f18b4d2e5b548, type: 3}
   m_PrefabInstance: {fileID: 1836048269052169998}
   m_PrefabAsset: {fileID: 0}
-
-

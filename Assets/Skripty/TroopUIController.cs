@@ -18,6 +18,7 @@ public class TroopUIController : MonoBehaviour
 
     [SerializeField] private List<TroopSprites> troopSprites;
     [SerializeField] private List<TroopSlot> troopSlots;
+    [SerializeField] private List<TroopSpawnButton> troopSpawns;
     private TroopGroup selectedTroopGroup;
 
     [Header("Ground order cursors")]
@@ -184,6 +185,17 @@ public class TroopUIController : MonoBehaviour
         }
     }
 
+    public void UnlockTroop(TroopType Type)
+    {
+        foreach(TroopSpawnButton spawnButton in troopSpawns)
+        {
+            if(spawnButton.troopType == Type)
+            {
+                spawnButton.UnLock();
+            }
+        }
+    }
+
     public void TroopHovering(TroopType troopType)
     {
         if (hoverImage != null)
@@ -214,7 +226,7 @@ public class TroopUIController : MonoBehaviour
         if (uiElement != null)
         {
             TroopSpawnButton troopButton = uiElement.GetComponent<TroopSpawnButton>();
-            if (troopButton != null)
+            if (troopButton != null && troopButton.unlocked)
             {
                 TroopType troopType = troopButton.troopType;
                 TroopHovering(troopType);

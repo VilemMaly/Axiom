@@ -305,8 +305,7 @@ public class GenericAttacker : NetworkBehaviour
         if (candidateComponent is Building building)
         {
             return building.OwnerClientId != OwnerClientId &&
-                   building.Health.Value > 0 &&
-                   building.IsConstructionComplete.Value;
+                   building.Health.Value > 0;
         }
 
         Debug.Log("[Generic Attacker] candidate není validní protože nesplnil podmínky pro validaci");
