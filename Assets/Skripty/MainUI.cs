@@ -134,6 +134,13 @@ public class MainUI : NetworkBehaviour
             buildingsPanel.SetActive(BuildingOn);
         if (troopPanel != null)
             troopPanel.SetActive(TroopOn);
+
+        // Při zapnutí panelu překreslit sloty – jednotky se mohly postavit, zatímco byl vypnutý
+        if (TroopOn)
+        {
+            TroopUIController troopUI = GetComponentInChildren<TroopUIController>(true);
+            if (troopUI != null) troopUI.RefreshTroopUI();
+        }
         if (mapPanel != null)
             mapPanel.SetActive(MapOn);
     }

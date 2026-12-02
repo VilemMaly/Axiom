@@ -209,9 +209,10 @@ public class PlayerTechnology : NetworkBehaviour
             return;
         }
 
-        if (selectedDoctrine.Value == doctrine)
+        // Doktrínu jde vybrat jen jednou za hru.
+        if (selectedDoctrine.Value != DoctrineType.None)
         {
-            Debug.Log($"[{nameof(PlayerTechnology)}] Doktrína '{doctrine}' už je vybraná; stav se nemění.", this);
+            Debug.Log($"[{nameof(PlayerTechnology)}] Doktrína '{selectedDoctrine.Value}' už je vybraná, jinou vybrat nelze.", this);
             return;
         }
 

@@ -15,8 +15,14 @@ public class TroopInteractor : NetworkBehaviour
 
     // Skupiny vlastních jednotek tohoto hráče; jednotky se zařazují při network spawnu.
     private readonly List<TroopGroup> myGroups = new List<TroopGroup>();
-    private readonly Dictionary<TroopGroup, List<TroopType>> replacementRequests = new Dictionary<TroopGroup, List<TroopType>>();
     private int nextGroupId;
+
+    [Header("Doplňování jednotek")]
+    [Tooltip("Po kolika sekundách se znovu zkusí doplnit jednotku, když to server odmítl (např. chybí továrna).")]
+    [SerializeField] private float refillRetryInterval = 5f;
+    [Tooltip("Jak dlouho se čeká, když server jednotku přijal do fronty. Pak se to zkusí znovu (pro případ, že továrnu mezitím zničili).")]
+    [SerializeField] private float refillQueuedWait = 60f;
+    private TroopSpawner troopSpawner;
     public IReadOnlyList<TroopGroup> MyGroups => myGroups;
 
     private int BuildIndex;
@@ -39,6 +45,15 @@ public class TroopInteractor : NetworkBehaviour
     {
         selector = GetComponent<Selector>();
         build = GetComponent<Build>();
+
+        troopSpawner = GetComponent<TroopSpawner>();
+        if (troopSpawner != null) troopSpawner.SpawnRequestAccepted += OnRefillAccepted;
+    }
+
+    public override void OnDestroy()
+    {
+        if (troopSpawner != null) troopSpawner.SpawnRequestAccepted -= OnRefillAccepted;
+        base.OnDestroy();
     }
 
     public TroopGroup CreateGroup()
@@ -164,6 +179,23 @@ public class TroopInteractor : NetworkBehaviour
         else group.SetTask((TroopGroupTask)taskValue, position);
     }
 
+    /// <summary>Pošle serveru rozkaz hlídky. Hlídka má dva body, proto má vlastní ServerRpc.</summary>
+    internal void RequestPatrolOrder(TroopGroup group, Vector3 start, Vector3 end)
+    {
+        if (group == null || !myGroups.Contains(group) || !IsOwner || IsServer) return;
+        SetPatrolOrderServerRpc(group.GroupId, start, end);
+    }
+
+    [ServerRpc]
+    private void SetPatrolOrderServerRpc(int groupId, Vector3 start, Vector3 end, ServerRpcParams rpcParams = default)
+    {
+        if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+        TroopGroup group = FindGroupById(groupId);
+        if (group == null) group = EnsureServerGroup(groupId);
+        if (group == null) return;
+        group.SetPatrol(start, end);
+    }
+
     // TroopGroup is intentionally a local MonoBehaviour, so RPCs carry only its
     // stable per-player ID. This also handles a spawn request arriving before
     // the separate group-creation RPC has been processed.
@@ -203,10 +235,10 @@ public class TroopInteractor : NetworkBehaviour
     public void Defend(TroopGroup group, Vector3 position) { if (group != null && myGroups.Contains(group)) group.SetTask(TroopGroupTask.Defend, position); }
     public void Harvest(TroopGroup group, Resource resource = null) { if (group != null && myGroups.Contains(group)) group.Harvest(resource); }
 
-    // Update is called once per frame
     void Update()
     {
-        
+        // Doplňování řídí vlastník – server o spawnu stejně rozhodne sám
+        if (IsOwner) RefillGroups();
     }
 
     // ============================================================
@@ -221,11 +253,6 @@ public class TroopInteractor : NetworkBehaviour
         if (targetGroup == null) targetGroup = FindGroupById(troop.TroopGroupId.Value);
         if (targetGroup == null) { Debug.LogError($"[TroopInteractor] Chybí skupina s ID {troop.TroopGroupId.Value} pro jednotku {troop.name}."); return; }
         targetGroup.AddUnit(troop);
-        if (replacementRequests.TryGetValue(targetGroup, out List<TroopType> requests))
-        {
-            requests.Remove(troop.Type);
-            if (requests.Count == 0) replacementRequests.Remove(targetGroup);
-        }
     }
 
     public bool isAllowedToSpawn(Troop troopToSpawn)
@@ -268,19 +295,71 @@ public class TroopInteractor : NetworkBehaviour
         if (troop.Group != null) troop.Group.RemoveUnit(troop);
     }
 
-    internal void RequestReplacementFor(TroopGroup group, TroopType type, int spriteIndex)
+    // ============================================================
+    //  Automatické doplňování jednotek
+    // ============================================================
+
+    /// <summary>
+    /// Jednotka ve skupině zemřela – zapamatujeme si ji, aby šla doplnit.
+    /// Pamatuje se i při vypnutém doplňování, takže po zapnutí se skupina doplní.
+    /// </summary>
+    internal void RememberMissingUnit(TroopGroup group, TroopType type, int slotIndex)
     {
-        if (!refillAllowed(group)) return;
-        if (!replacementRequests.TryGetValue(group, out List<TroopType> requests))
-        {
-            requests = new List<TroopType>();
-            replacementRequests.Add(group, requests);
-        }
-        requests.Add(type);
-        TroopSpawner spawner = GetComponent<TroopSpawner>();
-        if (spawner != null) spawner.RequestSpawnTroopOfType(type, group, spriteIndex);
+        if (!IsOwner || group == null || slotIndex < 0) return;
+        group.AddMissingUnit(type, slotIndex);
     }
-    private bool refillAllowed(TroopGroup group) => group != null && group.RefillUnits && group.Units.Count < group.MaxUnits;
+
+    /// <summary>Zapne/vypne doplňování skupiny (volá UI přepínač). Hodnota se pošle i na server.</summary>
+    public void SetGroupRefill(TroopGroup group, bool refill)
+    {
+        if (group == null || !myGroups.Contains(group)) return;
+        group.RefillUnits = refill;
+        Debug.Log($"[TroopInteractor] Doplňování skupiny {group.GroupId}: {refill}");
+
+        if (IsOwner && !IsServer) SetGroupRefillServerRpc(group.GroupId, refill);
+    }
+
+    [ServerRpc]
+    private void SetGroupRefillServerRpc(int groupId, bool refill, ServerRpcParams rpcParams = default)
+    {
+        if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+        TroopGroup group = EnsureServerGroup(groupId);
+        if (group != null) group.RefillUnits = refill;
+    }
+
+    /// <summary>Projde skupiny se zapnutým doplňováním a požádá server o chybějící jednotky.</summary>
+    private void RefillGroups()
+    {
+        if (troopSpawner == null) return;
+
+        foreach (TroopGroup group in myGroups)
+        {
+            if (group == null || !group.RefillUnits) continue;
+
+            // Obyčejný for – seznam se může během žádosti změnit (host spawnuje hned)
+            for (int i = 0; i < group.MissingUnits.Count; i++)
+            {
+                MissingUnit missing = group.MissingUnits[i];
+                if (Time.time < missing.NextTryTime) continue;
+                if (group.Units.Count >= group.MaxUnits) break;
+
+                // Když server odmítne, zkusí se to znovu po refillRetryInterval
+                missing.NextTryTime = Time.time + refillRetryInterval;
+                Debug.Log($"[TroopInteractor] Doplňuji {missing.Type} do skupiny {group.GroupId}, slot {missing.SlotIndex}");
+                troopSpawner.RequestSpawnTroopOfType(missing.Type, group, missing.SlotIndex);
+            }
+        }
+    }
+
+    /// <summary>Server jednotku zařadil do fronty – chvíli nežádat znovu, ať se nespamuje.</summary>
+    private void OnRefillAccepted(int groupId, int slotIndex, TroopType troopType)
+    {
+        TroopGroup group = FindGroupById(groupId);
+        if (group == null) return;
+
+        MissingUnit missing = group.FindMissingUnit(slotIndex);
+        if (missing != null) missing.NextTryTime = Time.time + refillQueuedWait;
+    }
 
     public void ChooseTroop()
     {

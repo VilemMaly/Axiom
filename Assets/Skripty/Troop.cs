@@ -132,6 +132,8 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     public int MaxTroopAmount;
     public TroopGroup Group { get; internal set; }
     public NetworkVariable<int> TroopGroupId = new(-1, writePerm: NetworkVariableWritePermission.Server);
+    // Slot ve skupině (index v UI). Klient ho potřebuje znát kvůli UI a doplňování jednotek.
+    public NetworkVariable<int> GroupSlotIndex = new(-1, writePerm: NetworkVariableWritePermission.Server);
 
     public NetworkVariable<int> Health = new NetworkVariable<int>(
         writePerm: NetworkVariableWritePermission.Server);
@@ -236,6 +238,8 @@ public abstract class Troop : NetworkBehaviour, IDamageable
 
     public override void OnNetworkSpawn()
     {
+        // Na klientovi se slot musí převzít ze serveru, jinak by byl vždy 0
+        if (!IsServer) groupSpriteIndex = GroupSlotIndex.Value;
 
         currentVisibility.gameObject.transform.localScale =
             new Vector3(SightRange/2, SightRange/2, SightRange/2);
@@ -296,6 +300,13 @@ public abstract class Troop : NetworkBehaviour, IDamageable
 
         if (damageHitRelay == null)
             damageHitRelay = GetComponent<DamageHitRelay>();
+
+        // Animator si má pamatovat parametry, i když se model v mlze skryje
+        if (Animator != null)
+        {
+            Animator.keepAnimatorStateOnDisable = true;
+            SetWalking(false);
+        }
 
         if (walkAudioSource != null)
         {
@@ -802,7 +813,27 @@ public abstract class Troop : NetworkBehaviour, IDamageable
             statusBar.pivot.gameObject.SetActive(visible);
 
         if (troopMaterial != null && troopMaterial.model != null)
+        {
+            bool wasHidden = !troopMaterial.model.activeSelf;
             troopMaterial.model.SetActive(visible);
+
+            // Po znovuzobrazení modelu znovu nastavit animace,
+            // jinak by jednotka mohla stát nebo střílet, i když jde
+            if (visible && wasHidden)
+                RefreshAnimatorState();
+        }
+    }
+
+    /// <summary>
+    /// Znovu nastaví animaci chůze a střelby podle aktuálního stavu.
+    /// </summary>
+    public void RefreshAnimatorState()
+    {
+        SetWalking(isMoving);
+
+        GenericAttacker attacker = GetComponent<GenericAttacker>();
+        if (attacker != null)
+            attacker.RefreshAnimationState();
     }
     private void Update()
     {

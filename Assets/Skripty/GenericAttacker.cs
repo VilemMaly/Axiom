@@ -40,6 +40,19 @@ public class GenericAttacker : NetworkBehaviour
     [SerializeField, Min(0f)] private float cooldownOverride;
     [Tooltip("Duration in seconds of one fire animation loop at multiplier 1. The animation multiplier is calculated so the loop matches the shot cooldown.")]
     [SerializeField, Min(0.02f)] private float fireAnimationLoopDuration = 1f;
+    [Tooltip("O kolik dál než AttackRange může cíl odejít, než se vypne animace střelby (aby na hranici dosahu neblikala).")]
+    [SerializeField, Min(0f)] private float firingRangeHysteresis = 0.5f;
+    [Tooltip("Jak daleko musí cíl odejít od místa, kam jednotka jde, aby za ním dostala nový rozkaz k pohybu.")]
+    [SerializeField, Min(0.5f)] private float chaseRepathDistance = 2f;
+
+    // Synchronizovaný stav útoku – nastavuje ho jen server, čtou ho všichni.
+    // Podle něj se nastavují animace na hostovi i na klientech stejně.
+    // netTarget = na koho míříme (otáčení věže, směr výstřelu)
+    // netFiring = cíl je v dosahu a opravdu se střílí (bool isShooting)
+    private NetworkVariable<NetworkObjectReference> netTarget = new(
+        writePerm: NetworkVariableWritePermission.Server);
+    private NetworkVariable<bool> netFiring = new(
+        writePerm: NetworkVariableWritePermission.Server);
 
     private readonly Collider[] results = new Collider[32];
     private Building sourceBuilding;
@@ -74,8 +87,11 @@ public class GenericAttacker : NetworkBehaviour
         sourceBuilding = GetComponent<Building>();
         sourceTroop = GetComponent<Troop>();
         callbacks = GetComponent(typeof(IGenericAttackerCallbacks)) as IGenericAttackerCallbacks;
+        // Střelba musí jít do stejného Animatoru jako chůze (Troop.Animator)
+        if (animator == null && sourceTroop != null)
+            animator = sourceTroop.Animator;
         if (animator == null)
-            animator = GetComponentInChildren<Animator>();
+            animator = GetComponentInChildren<Animator>(true);
 
         if (sourceBuilding == null && sourceTroop == null)
         {
@@ -97,12 +113,26 @@ public class GenericAttacker : NetworkBehaviour
         if(alternateFirePoints)
             fireAnimationLoopDuration = fireAnimationLoopDuration / 2;
 
-        callbacks?.OnAttackTargetChanged(animator, null);
+        // Model se v mlze skrývá a znovu ukazuje. Bez tohoto by Animator
+        // při každém zapnutí zapomněl parametry (isShooting, isWalking).
+        if (animator != null)
+            animator.keepAnimatorStateOnDisable = true;
+
+        netTarget.OnValueChanged += OnNetTargetChanged;
+        netFiring.OnValueChanged += OnNetFiringChanged;
+
+        // Nastavit aktuální stav hned po spawnu (důležité pro později připojené hráče)
+        ApplyAttackState();
     }
 
     public override void OnNetworkDespawn()
     {
-        SetTarget(null);
+        netTarget.OnValueChanged -= OnNetTargetChanged;
+        netFiring.OnValueChanged -= OnNetFiringChanged;
+
+        lockedTarget = null;
+        commandedTarget = null;
+        callbacks?.OnAttackTargetChanged(animator, null);
 
         if (shotParticle != null)
         {
@@ -114,12 +144,15 @@ public class GenericAttacker : NetworkBehaviour
 
     private void Update()
     {
-        if (!IsSpawned)
+        // Cíle hledá jen server. Klienti jen přebírají netTarget a netFiring,
+        // jinak si každý počítal vlastní cíl a animace se rozcházely.
+        if (!IsSpawned || !IsServer)
             return;
 
-        if (IsServer && !SourceIsAlive())
+        if (!SourceIsAlive())
         {
             SetTarget(null);
+            UpdateFiringState();
             return;
         }
 
@@ -128,14 +161,11 @@ public class GenericAttacker : NetworkBehaviour
             nextScanTime = Time.time + Mathf.Max(0.02f, scanInterval);
             if (sourceTroop != null && commandedTarget == null)
                 SetTarget(null);
-            else if (SourceIsAlive())
-                ValidateOrAcquireTarget();
             else
-                SetTarget(null);
+                ValidateOrAcquireTarget();
         }
 
-        if (!IsServer)
-            return;
+        UpdateFiringState();
 
         if (lockedTarget == null || Time.time < nextFireTime)
             return;
@@ -363,12 +393,12 @@ public class GenericAttacker : NetworkBehaviour
         lockedTarget = target;
         if(target is Troop targetTroop)
         {
+            // Bez skupiny jen zalogovat – dřív tu byl return, který přeskočil animaci i pohyb
             if (targetTroop.Group == null)
             {
                 Debug.Log($"[GenericAttacker] {targetTroop.Type} nemá validní nebo žádnou skupinu");
-                return;
             }
-            if(sourceTroop != null)
+            else if(sourceTroop != null)
             {
                 Debug.Log($"[GenericAttacker] Troop Mark attacked");
                 targetTroop.Group.MarkAttacked(sourceTroop.Group);
@@ -378,16 +408,128 @@ public class GenericAttacker : NetworkBehaviour
                 Debug.Log($"[GenericAttacker] Building Mark attacked");
                 targetTroop.Group.MarkAttacked(sourceBuilding);
             }
-            
         }
         if(sourceTroop != null)
         {
             UpdateTroopTargetMovement(target);
         }
-            callbacks?.OnAttackTargetChanged(animator, target);
-        
-        if (IsServer)
-            SetAttackTargetClientRpc(target != null);
+
+        // Server pošle nový cíl všem klientům
+        if (IsServer && IsSpawned)
+        {
+            netTarget.Value = GetTargetReference(target);
+            UpdateFiringState();
+        }
+    }
+
+    /// <summary>
+    /// Převede cíl na síťovou referenci, kterou jde poslat klientům.
+    /// </summary>
+    private NetworkObjectReference GetTargetReference(IDamageable target)
+    {
+        NetworkBehaviour targetBehaviour = target as NetworkBehaviour;
+        if (targetBehaviour == null)
+            return default;
+
+        NetworkObject targetObject = targetBehaviour.NetworkObject;
+        if (targetObject == null || !targetObject.IsSpawned)
+            return default;
+
+        return new NetworkObjectReference(targetObject);
+    }
+
+    /// <summary>
+    /// Opačný převod – ze síťové reference zpět na cíl (na klientovi).
+    /// </summary>
+    private IDamageable GetTargetFromReference(NetworkObjectReference reference)
+    {
+        NetworkObject targetObject;
+        if (!reference.TryGet(out targetObject))
+            return null;
+
+        return targetObject.GetComponent(typeof(IDamageable)) as IDamageable;
+    }
+
+    /// <summary>
+    /// Jen server: zjistí, jestli je cíl v dosahu a jednotka opravdu střílí.
+    /// Dřív se animace střelby zapnula hned po přiřazení cíle,
+    /// takže jednotka "střílela", i když k cíli teprve šla.
+    /// </summary>
+    private void UpdateFiringState()
+    {
+        if (!IsServer || !IsSpawned)
+            return;
+
+        bool firing = false;
+        Component targetComponent = lockedTarget as Component;
+
+        if (targetComponent != null && SourceIsAlive())
+        {
+            float range = GetRange();
+
+            // Když už střílí, nechat ho střílet o kousek dál (aby animace neblikala)
+            if (netFiring.Value)
+                range = range + firingRangeHysteresis;
+
+            float distance = Vector3.Distance(targetComponent.transform.position, transform.position);
+            if (distance <= range)
+                firing = true;
+        }
+
+        // Měnit jen při změně – NetworkVariable posílá update jen když se hodnota liší
+        if (netFiring.Value != firing)
+            netFiring.Value = firing;
+    }
+
+    private void OnNetTargetChanged(NetworkObjectReference previousValue, NetworkObjectReference newValue)
+    {
+        ApplyAttackState();
+    }
+
+    private void OnNetFiringChanged(bool previousValue, bool newValue)
+    {
+        ApplyAttackState();
+    }
+
+    /// <summary>
+    /// Znovu nastaví animaci útoku (např. když se model po mlze znovu ukáže).
+    /// </summary>
+    public void RefreshAnimationState()
+    {
+        ApplyAttackState();
+    }
+
+    /// <summary>
+    /// Nastaví animaci útoku podle synchronizovaného stavu. Běží na hostovi i klientech.
+    /// </summary>
+    private void ApplyAttackState()
+    {
+        if (!IsSpawned)
+            return;
+
+        // Na klientovi je lockedTarget jen pro vizuál (míření, směr výstřelu).
+        // Poškození se vždy počítá na serveru.
+        if (!IsServer)
+            lockedTarget = GetTargetFromReference(netTarget.Value);
+
+        if (callbacks == null)
+            return;
+
+        // Když se nestřílí, pošle se null = vypnout animaci střelby
+        if (!netFiring.Value)
+        {
+            callbacks.OnAttackTargetChanged(animator, null);
+            return;
+        }
+
+        // Když cíl na klientovi neznáme, pošleme sebe – Knight apod. potřebují jen "není null"
+        IDamageable animationTarget = lockedTarget;
+        if (animationTarget == null && sourceTroop != null)
+            animationTarget = sourceTroop;
+        if (animationTarget == null && sourceBuilding != null)
+            animationTarget = sourceBuilding;
+
+        callbacks.OnAttackTargetChanged(animator, animationTarget);
     }
 
     private void UpdateTroopTargetMovement(IDamageable target)
@@ -398,27 +540,28 @@ public class GenericAttacker : NetworkBehaviour
                 return;
             }
             
-        Debug.Log($"[GenericAttacker] Updating troop {sourceTroop.name} movement for target {target?.ToString() ?? "null"}");
         if(target == null)
             return;
-        if (target is Troop targetTroop)
-        {
-            
-            float range = GetRange();
-            if (Vector3.Distance(sourceTroop.AgentDestination, targetTroop.transform.position) > 1)
-                return;   // jednotka se nepohnula, není potřeba měnit cílovou pozici pohybu
-            Debug.Log("[Generic Attacker] Target je troop, pohyb k němu");
-            sourceTroop.MoveTo(targetTroop.transform.position);
-        }
-        if (target is Building targetBuilding)
-        {
-            
-            float range = GetRange();
-            if (Vector3.Distance(sourceTroop.AgentDestination, targetBuilding.transform.position) > 1)
-                return;   // jednotka se nepohnula, není potřeba měnit cílovou pozici pohybu
-            Debug.Log("[Generic Attacker] Target je budova, pohyb k ní");
-            sourceTroop.MoveTo(targetBuilding.transform.position);
-        }
+
+        Component targetComponent = target as Component;
+        if (targetComponent == null)
+            return;
+
+        Vector3 targetPosition = targetComponent.transform.position;
+
+        // Cíl je v dosahu – jednotka střílí, nikam jít nemusí
+        if (Vector3.Distance(transform.position, targetPosition) <= GetRange())
+            return;
+
+        // Jednotka už jde tam, kde cíl je – není potřeba měnit cestu
+        if (FlatDistance(sourceTroop.AgentDestination, targetPosition) <= chaseRepathDistance)
+            return;
+
+        // Cíl odešel (třeba i mimo dohled všech jednotek) – jdeme za ním.
+        // Dřív tu byla podmínka obráceně, takže jednotka za utíkajícím cílem nešla
+        // a zůstala stát na jeho staré pozici.
+        Debug.Log($"[GenericAttacker] {sourceTroop.name} pronásleduje cíl {target}");
+        sourceTroop.MoveTo(targetPosition);
         /*
         Component targetComponent = target as Component;
         bool hasValidTarget = targetComponent != null && IsValidTarget(target, false);
@@ -434,19 +577,12 @@ public class GenericAttacker : NetworkBehaviour
             sourceTroop.MoveTo(targetComponent.transform.position);*/
     }
 
-    [ClientRpc]
-    private void SetAttackTargetClientRpc(bool hasTarget)
+    // Vzdálenost bez výšky – letecké jednotky jsou výš než bod na zemi, kam se jde.
+    private static float FlatDistance(Vector3 a, Vector3 b)
     {
-        if (IsServer)
-            return;
-
-        // The server's locked target is not replicated as an object reference. The
-        // current callbacks only need to know whether a target exists to drive the
-        // shooting bool, so pass the attacker itself as a non-null sentinel.
-        IDamageable targetState = hasTarget
-            ? (IDamageable)sourceTroop ?? sourceBuilding
-            : null;
-        callbacks?.OnAttackTargetChanged(animator, targetState);
+        a.y = 0f;
+        b.y = 0f;
+        return Vector3.Distance(a, b);
     }
 
     private void SetTroopMovementPaused(bool paused)
@@ -489,7 +625,17 @@ public class GenericAttacker : NetworkBehaviour
 
         Transform selectedFirePoint = GetNextFirePoint();
         Vector3 origin = selectedFirePoint != null ? selectedFirePoint.position : transform.position;
-        PlayShotClientRpc(origin, fireSpeed);
+
+        // Pozice cíle se posílá klientům, aby efekt výstřelu mířil správně
+        Component targetComponent = target as Component;
+        bool hasTargetPosition = false;
+        Vector3 targetPosition = Vector3.zero;
+        if (targetComponent != null)
+        {
+            hasTargetPosition = true;
+            targetPosition = targetComponent.transform.position;
+        }
+        PlayShotClientRpc(origin, hasTargetPosition, targetPosition, fireSpeed);
     }
 
     private Transform GetNextFirePoint()
@@ -503,7 +649,7 @@ public class GenericAttacker : NetworkBehaviour
     }
 
     [ClientRpc]
-    private void PlayShotClientRpc(Vector3 origin, float fireSpeed)
+    private void PlayShotClientRpc(Vector3 origin, bool hasTargetPosition, Vector3 targetPosition, float fireSpeed)
     {
         SetFireAnimatorSpeed(fireSpeed);
 
@@ -511,9 +657,8 @@ public class GenericAttacker : NetworkBehaviour
         {
             shotParticle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             Transform particleTransform = shotParticle.transform;
-            Component targetComponent = lockedTarget as Component;
-            Vector3 destination = targetComponent != null
-                ? targetComponent.transform.position
+            Vector3 destination = hasTargetPosition
+                ? targetPosition
                 : origin + particleTransform.forward;
             Vector3 direction = destination - origin;
             Quaternion rotation = direction.sqrMagnitude > 0.0001f

@@ -155,7 +155,12 @@ public class ResearchInspectorUI : MonoBehaviour
         SetResearchInfo(false);
         SetActive(ExtraInfoRoot, false);
 
-        SetButton(acceptButton, true);
+        // Když už je doktrína vybraná, další se potvrdit nedá.
+        bool canSelectDoctrine = true;
+        if (playerTech != null && playerTech.SelectedDoctrineValue != DoctrineType.None)
+            canSelectDoctrine = false;
+
+        SetButton(acceptButton, canSelectDoctrine);
         SetButton(declineButton, false);
     }
 

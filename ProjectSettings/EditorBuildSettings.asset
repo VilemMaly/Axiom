@@ -15,4 +15,5 @@ EditorBuildSettings:
     path: Assets/Scenes/Mapa2.unity
     guid: 78eff72186afb4f4da0885a7a42aaaf6
   m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

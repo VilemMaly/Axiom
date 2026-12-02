@@ -20,7 +20,13 @@ public class Scrap : Resource
         if (CoriumAmount.Value <= 0)
         {
             DepleteAnimationClientRpc();
-            Destroy(gameObject);
+
+            // Odregistrovat jen na serveru – resourceManager se nastavuje jen tady
+            if (resourceManager != null)
+                resourceManager.UnRegisterScrap(this);
+
+            // Síťový objekt musí zničit server přes Despawn, klientům zmizí sám
+            GetComponent<NetworkObject>().Despawn();
         }
     }
 
@@ -38,7 +44,8 @@ public class Scrap : Resource
     [ClientRpc]
     public override void DepleteAnimationClientRpc()
     {
-        resourceManager.UnRegisterScrap(this);
-        Destroy(gameObject);
+        // Sem případně animace vyčerpání šrotu.
+        // Neodregistrovávat ani neničit tady: na klientovi je resourceManager null
+        // (dřív to házelo NullReferenceException) a klient nesmí ničit síťový objekt.
     }
 }

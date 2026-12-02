@@ -14,7 +14,7 @@ public class TroopSprites
 
 public class TroopUIController : MonoBehaviour
 {
-    private enum GroundOrder { None, Defend, Attack, Harvest }
+    private enum GroundOrder { None, Defend, Attack, Harvest, Patrol }
 
     [SerializeField] private List<TroopSprites> troopSprites;
     [SerializeField] private List<TroopSlot> troopSlots;
@@ -25,6 +25,8 @@ public class TroopUIController : MonoBehaviour
     [SerializeField] private Sprite defendHoverSprite;
     [SerializeField] private Sprite attackHoverSprite;
     [SerializeField] private Sprite harvestHoverSprite;
+    [Tooltip("Ikona u myši při zadávání hlídky (2 kliknutí: začátek a konec).")]
+    [SerializeField] private Sprite patrolHoverSprite;
     [SerializeField] private Camera mainCamera;
     [SerializeField] private LayerMask groundLayerMask;
     [SerializeField] private float maxGroundRaycastDistance = 200f;
@@ -35,6 +37,12 @@ public class TroopUIController : MonoBehaviour
 
     [SerializeField] private TroopSpawner troopSpawner;
     private InputSystem_Actions controls;
+
+    [Header("Doplňování jednotek")]
+    [Tooltip("Přepínač, kterým se zapíná automatické doplňování vybrané skupiny.")]
+    [SerializeField] private Toggle refillToggle;
+    [Tooltip("Křížek, který je vidět, když je doplňování vypnuté (fajfku řídí sám Toggle).")]
+    [SerializeField] private GameObject refillOffIcon;
 
     private Vector2 mousePosition;
 
@@ -50,6 +58,10 @@ public class TroopUIController : MonoBehaviour
     private List<RaycastResult> results = new List<RaycastResult>();
     private bool missingUiReferencesLogged;
     private GroundOrder pendingGroundOrder;
+
+    // Hlídka potřebuje dvě kliknutí – první bod si pamatujeme, dokud nepřijde druhý
+    private bool patrolHasStart;
+    private Vector3 patrolStartPoint;
 
     private void Awake()
     {
@@ -107,12 +119,29 @@ public class TroopUIController : MonoBehaviour
     
     public void SetSelectedTroopGroup(TroopGroup troopGroup)
     {
-        if(selectedTroopGroup != null)
+        if (selectedTroopGroup != null)
+        {
             selectedTroopGroup.UnitDespawned -= TroopDeleted;
+            selectedTroopGroup.UnitAdded -= TroopAdded;
+        }
         selectedTroopGroup = troopGroup;
         if (selectedTroopGroup == null) return;
         UpdateTroopUI();
+
+        // Přepínač ukáže stav nové skupiny, ale nesmí přitom poslat změnu zpátky
+        if (refillToggle != null) refillToggle.SetIsOnWithoutNotify(selectedTroopGroup.RefillUnits);
+        UpdateRefillIcon();
         selectedTroopGroup.UnitDespawned += TroopDeleted;
+        selectedTroopGroup.UnitAdded += TroopAdded;
+    }
+
+    /// <summary>
+    /// Překreslí sloty podle jednotek, které ve skupině opravdu jsou.
+    /// Volá MainUI při zapnutí panelu – mezitím se mohly jednotky postavit nebo umřít.
+    /// </summary>
+    public void RefreshTroopUI()
+    {
+        UpdateTroopUI();
     }
 
     public void SetSelectedTroopGroupById(int groupId)
@@ -125,6 +154,22 @@ public class TroopUIController : MonoBehaviour
             return;
         }
         interactor.RequestActivateGroup(groupId);
+    }
+
+    /// <summary>Volá se při kliknutí na přepínač doplňování.</summary>
+    public void OnRefillToggleChanged(bool isOn)
+    {
+        UpdateRefillIcon();
+        if (selectedTroopGroup == null) return;
+        TroopInteractor interactor = GetComponentInParent<TroopInteractor>();
+        if (interactor != null) interactor.SetGroupRefill(selectedTroopGroup, isOn);
+    }
+
+    // Křížek je vidět jen při vypnutém doplňování
+    private void UpdateRefillIcon()
+    {
+        if (refillToggle == null || refillOffIcon == null) return;
+        refillOffIcon.SetActive(!refillToggle.isOn);
     }
 
     public void RegisterTroopGroup(TroopGroup troopGroup)
@@ -160,29 +205,44 @@ public class TroopUIController : MonoBehaviour
         if (selectedTroopGroup == null)
             return;
 
-        foreach (var troopSlot in troopSlots)
+        // Nejdřív všechny sloty vyprázdnit
+        foreach (TroopSlot troopSlot in troopSlots)
         {
-            if (troopSlot != null && troopSlot.icon != null)
-            {
-                troopSlot.icon.sprite = null;
-                troopSlot.hasTroop = false;
-            }
-                troopSlot.icon.gameObject.SetActive(troopSlot.hasTroop);
-        }
-        // Aktualizace obrázků jednotek podle vybrané skupiny
-        foreach (var troop in selectedTroopGroup.Units)
-        {
-            TroopSlot troopSlot = GetTroopSlot(troop.groupSpriteIndex);
-            Sprite troopSprite = GetTroopSprite(troop.Type);
+            if (troopSlot == null) continue;
+            Image icon = troopSlot.GetIcon();
+            if (icon == null) continue;
 
-            if (troopSlot != null && troopSlot.icon != null)
-            {
-                troopSlot.icon.sprite = troopSprite;
-                troopSlot.hasTroop = true;
-                troopSlot.icon.gameObject.SetActive(true);
-            }
-            
+            icon.sprite = null;
+            troopSlot.hasTroop = false;
+            icon.gameObject.SetActive(false);
         }
+
+        // Pak ukázat jednotky, které ve skupině opravdu jsou
+        foreach (Troop troop in selectedTroopGroup.Units)
+        {
+            if (troop == null) continue;
+            ShowTroopInSlot(troop.groupSpriteIndex, troop.Type);
+        }
+    }
+
+    // Ukáže ikonu jednotky v daném slotu
+    private void ShowTroopInSlot(int slotIndex, TroopType troopType)
+    {
+        TroopSlot troopSlot = GetTroopSlot(slotIndex);
+        if (troopSlot == null) return;
+        Image icon = troopSlot.GetIcon();
+        if (icon == null) return;
+
+        icon.sprite = GetTroopSprite(troopType);
+        troopSlot.hasTroop = true;
+        icon.gameObject.SetActive(true);
+    }
+
+    // Jednotka se dostala do vybrané skupiny (u klienta přijde až po síťovém spawnu)
+    private void TroopAdded(Troop troop)
+    {
+        if (troop == null) return;
+        ShowTroopInSlot(troop.groupSpriteIndex, troop.Type);
     }
 
     public void UnlockTroop(TroopType Type)
@@ -236,6 +296,13 @@ public class TroopUIController : MonoBehaviour
 
     public void MouseCursorReleased()
     {
+        // Hlídka má vlastní zpracování, protože čeká na dvě kliknutí
+        if (pendingGroundOrder == GroundOrder.Patrol)
+        {
+            HandlePatrolClick();
+            return;
+        }
+
         if (pendingGroundOrder != GroundOrder.None)
         {
             CompleteGroundOrder();
@@ -273,6 +340,71 @@ public class TroopUIController : MonoBehaviour
 
     /// <summary>Začne výběr cílového bodu pro rozkaz těžit.</summary>
     public void Harvest() => BeginGroundOrder(GroundOrder.Harvest, harvestHoverSprite);
+
+    /// <summary>
+    /// Začne zadávání hlídky. Hráč pak klikne dvakrát do mapy:
+    /// první klik je začátek hlídky, druhý konec.
+    /// </summary>
+    public void Patrol()
+    {
+        patrolHasStart = false;
+        BeginGroundOrder(GroundOrder.Patrol, patrolHoverSprite);
+    }
+
+    // Zpracuje jedno kliknutí při zadávání hlídky.
+    private void HandlePatrolClick()
+    {
+        Vector3 point;
+        if (!TryGetGroundPoint(out point))
+        {
+            // Klik na UI nebo mimo zem – zadávání hlídky zrušíme
+            Debug.Log("[TroopUIController] Zadávání hlídky zrušeno");
+            pendingGroundOrder = GroundOrder.None;
+            patrolHasStart = false;
+            HideHoverImage();
+            mainUI.ToggleTroop();
+            return;
+        }
+
+        // První klik – zapamatujeme začátek a čekáme na druhý (ikona u myši zůstává)
+        if (!patrolHasStart)
+        {
+            patrolStartPoint = point;
+            patrolHasStart = true;
+            Debug.Log($"[TroopUIController] Začátek hlídky: {point}, čekám na konec");
+            return;
+        }
+
+        // Druhý klik – máme oba body, pošleme rozkaz
+        pendingGroundOrder = GroundOrder.None;
+        patrolHasStart = false;
+        HideHoverImage();
+
+        if (selectedTroopGroup != null)
+            selectedTroopGroup.SetPatrol(patrolStartPoint, point);
+
+        mainUI.ToggleTroop();
+    }
+
+    // Najde bod na zemi pod myší. Vrací false, když je myš nad UI nebo nic netrefí.
+    private bool TryGetGroundPoint(out Vector3 point)
+    {
+        point = Vector3.zero;
+
+        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+            return false;
+
+        if (mainCamera == null) mainCamera = Camera.main;
+        if (mainCamera == null) return false;
+
+        RaycastHit hit;
+        Ray ray = mainCamera.ScreenPointToRay(mousePosition);
+        if (!Physics.Raycast(ray, out hit, maxGroundRaycastDistance, groundLayerMask))
+            return false;
+
+        point = hit.point;
+        return true;
+    }
 
     private void BeginGroundOrder(GroundOrder order, Sprite cursorSprite)
     {
@@ -351,7 +483,7 @@ public class TroopUIController : MonoBehaviour
             return;
 
         TroopSlot rejectedSlot = GetTroopSlot(spriteIndex);
-        if (rejectedSlot == null || rejectedSlot.icon == null)
+        if (rejectedSlot == null || rejectedSlot.GetIcon() == null)
             return;
 
         Troop existingTroop = null;
@@ -374,13 +506,7 @@ public class TroopUIController : MonoBehaviour
         if (selectedTroopGroup == null || selectedTroopGroup.GroupId != groupId)
             return;
 
-        TroopSlot acceptedSlot = GetTroopSlot(spriteIndex);
-        if (acceptedSlot == null || acceptedSlot.icon == null)
-            return;
-
-        acceptedSlot.icon.sprite = GetTroopSprite(troopType);
-        acceptedSlot.hasTroop = true;
-        acceptedSlot.icon.gameObject.SetActive(true);
+        ShowTroopInSlot(spriteIndex, troopType);
     }
 
     private void TroopDeleted(Troop troop)
@@ -391,9 +517,10 @@ public class TroopUIController : MonoBehaviour
         if (troop.Group == selectedTroopGroup)
         {
             TroopSlot troopSlot = GetTroopSlot(troop.groupSpriteIndex);
-            if (troopSlot != null && troopSlot.icon != null)
+            if (troopSlot != null && troopSlot.GetIcon() != null)
             {
                 troopSlot.icon.sprite = null;
+                troopSlot.hasTroop = false;
                 troopSlot.icon.gameObject.SetActive(false);
             }
         }
@@ -414,6 +541,13 @@ public class TroopUIController : MonoBehaviour
             troopSpawner.SpawnRequestAccepted += TroopSpawnAccepted;
         }
 
+        if (refillToggle != null)
+        {
+            refillToggle.SetIsOnWithoutNotify(false);
+            refillToggle.onValueChanged.AddListener(OnRefillToggleChanged);
+            UpdateRefillIcon();
+        }
+
         StartCoroutine(WaitForInputManager());
     }
 
@@ -425,7 +559,12 @@ public class TroopUIController : MonoBehaviour
             troopSpawner.SpawnRequestAccepted -= TroopSpawnAccepted;
         }
         if (selectedTroopGroup != null)
+        {
             selectedTroopGroup.UnitDespawned -= TroopDeleted;
+            selectedTroopGroup.UnitAdded -= TroopAdded;
+        }
+        if (refillToggle != null)
+            refillToggle.onValueChanged.RemoveListener(OnRefillToggleChanged);
     }
 
     // Update is called once per frame

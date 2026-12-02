@@ -390,6 +390,7 @@ public class TroopSpawner : NetworkBehaviour
         Troop troop = instance.GetComponent<Troop>();
         if (troop == null) { Destroy(instance); return null; }
         troop.groupSpriteIndex = spriteIndex;
+        troop.GroupSlotIndex.Value = spriteIndex;
         troop.TroopGroupId.Value = groupId;
         netObj.SpawnWithOwnership(ownerClientId);
         return troop;

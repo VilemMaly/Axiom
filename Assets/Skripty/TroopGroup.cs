@@ -2,8 +2,18 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum TroopGroupState { Idle, Attacking, Fleeing, Harvesting, Scouting, Moving, Depositing }
-public enum TroopGroupTask { Nothing, Defend, Attack, Harvest, Scout }
+// Nové hodnoty přidávat vždy na konec – číslo enumu se posílá po síti
+public enum TroopGroupState { Idle, Attacking, Fleeing, Harvesting, Scouting, Moving, Depositing, Patrolling, Returning }
+public enum TroopGroupTask { Nothing, Defend, Attack, Harvest, Scout, Patrol }
+
+/// <summary>Jednotka, která ve skupině zemřela a čeká na doplnění.</summary>
+public class MissingUnit
+{
+    public TroopType Type;
+    public int SlotIndex;
+    // Kdy se smí znovu poslat žádost o spawn (aby se server nezahltil)
+    public float NextTryTime;
+}
 
 /// <summary>A player's controllable collection of troops and its shared orders.</summary>
 [DisallowMultipleComponent]
@@ -14,9 +24,12 @@ public class TroopGroup : MonoBehaviour
     [SerializeField] private bool refillUnits;
     private TroopAI troopAI;
     private readonly List<Troop> units = new List<Troop>();
+    // Mrtvé jednotky, které se mají doplnit (vede si je jen vlastník skupiny)
+    private readonly List<MissingUnit> missingUnits = new List<MissingUnit>();
     private TroopInteractor owner;
 
     public IReadOnlyList<Troop> Units => units;
+    public List<MissingUnit> MissingUnits { get { return missingUnits; } }
     public int MaxUnits { get => maxUnits; set => maxUnits = Mathf.Max(1, value); }
     public int GroupId => groupId;
     public bool RefillUnits { get => refillUnits; set => refillUnits = value; }
@@ -29,7 +42,12 @@ public class TroopGroup : MonoBehaviour
     }
     public TroopGroupTask Task { get; private set; } = TroopGroupTask.Nothing;
     public event Action<Troop> UnitDespawned;
+    // Volá se, když se do skupiny přidá jednotka (u klienta až po síťovém spawnu)
+    public event Action<Troop> UnitAdded;
     public Vector3 ObjectivePosition { get; private set; }
+    // Dva body, mezi kterými skupina hlídkuje (jen u rozkazu Patrol)
+    public Vector3 PatrolStart { get; private set; }
+    public Vector3 PatrolEnd { get; private set; }
     public Troop TargetTroop { get; private set; }
     public Building TargetBuilding { get; private set; }
     public Resource TargetResource { get; private set; }
@@ -53,6 +71,8 @@ public class TroopGroup : MonoBehaviour
         if (troop == null || units.Contains(troop) || units.Count >= maxUnits) return false;
         units.Add(troop);
         troop.Group = this;
+        RemoveMissingUnit(troop.groupSpriteIndex);
+        if (UnitAdded != null) UnitAdded.Invoke(troop);
         return true;
     }
 
@@ -61,7 +81,60 @@ public class TroopGroup : MonoBehaviour
         if (troop == null || !units.Remove(troop)) return;
         UnitDespawned?.Invoke(troop);
         troop.Group = null;
-        if (refillUnits && owner != null) owner.RequestReplacementFor(this, troop.Type, troop.groupSpriteIndex);
+        if (owner != null) owner.RememberMissingUnit(this, troop.Type, troop.groupSpriteIndex);
+
+        // Skupina bez jednotek si nechává svůj rozkaz (Task, ObjectivePosition, TargetBuilding),
+        // aby doplněné jednotky pokračovaly tam, kde ty staré skončily.
+        if (units.Count == 0) ResetCombatState();
+    }
+
+    /// <summary>
+    /// Zruší jen dočasný stav boje (koho právě bijeme), ale ponechá rozkaz skupiny.
+    /// Volá se, když zemřou všechny jednotky.
+    /// </summary>
+    private void ResetCombatState()
+    {
+        TargetGroup = null;
+        attackingBuilding = false;
+        respondingToAttack = false;
+
+        if (Task == TroopGroupTask.Harvest) State = TroopGroupState.Harvesting;
+        else if (Task == TroopGroupTask.Scout) State = TroopGroupState.Scouting;
+        else if (Task == TroopGroupTask.Patrol) State = TroopGroupState.Patrolling;
+        else State = TroopGroupState.Idle;
+
+        Debug.Log($"[TroopGroup] Skupina {groupId} přišla o všechny jednotky, rozkaz {Task} zůstává.");
+    }
+
+    /// <summary>Zapamatuje si jednotku, která se má do daného slotu doplnit.</summary>
+    public void AddMissingUnit(TroopType type, int slotIndex)
+    {
+        // V jednom slotu může chybět jen jedna jednotka
+        RemoveMissingUnit(slotIndex);
+
+        MissingUnit missing = new MissingUnit();
+        missing.Type = type;
+        missing.SlotIndex = slotIndex;
+        missing.NextTryTime = 0f;
+        missingUnits.Add(missing);
+    }
+
+    /// <summary>Slot je zase obsazený, už ho není potřeba doplňovat.</summary>
+    public void RemoveMissingUnit(int slotIndex)
+    {
+        for (int i = missingUnits.Count - 1; i >= 0; i--)
+        {
+            if (missingUnits[i].SlotIndex == slotIndex) missingUnits.RemoveAt(i);
+        }
+    }
+
+    public MissingUnit FindMissingUnit(int slotIndex)
+    {
+        foreach (MissingUnit missing in missingUnits)
+        {
+            if (missing.SlotIndex == slotIndex) return missing;
+        }
+        return null;
     }
 
     public void Prune() { for (int i = units.Count - 1; i >= 0; i--) if (units[i] == null) units.RemoveAt(i); }
@@ -86,6 +159,29 @@ public class TroopGroup : MonoBehaviour
         if (task == TroopGroupTask.Defend) troopAI.SetDefendPosition(position);
         else if (task == TroopGroupTask.Scout || task == TroopGroupTask.Attack) MoveAll(position);
         else if (task == TroopGroupTask.Harvest) troopAI.BeginHarvest();
+    }
+
+    /// <summary>
+    /// Nastaví skupině hlídku mezi dvěma body. Skupina chodí tam a zpět,
+    /// útočí na nepřátele poblíž trasy a po boji se na trasu vrací.
+    /// </summary>
+    public void SetPatrol(Vector3 start, Vector3 end)
+    {
+        Debug.Log($"[TroopGroup] Skupina {groupId} hlídkuje mezi {start} a {end}");
+        if (owner != null) owner.RequestPatrolOrder(this, start, end);
+        StopAll();
+        Task = TroopGroupTask.Patrol;
+        ObjectivePosition = start;
+        PatrolStart = start;
+        PatrolEnd = end;
+        TargetTroop = null;
+        TargetBuilding = null;
+        TargetResource = null;
+        TargetGroup = null;
+        attackingBuilding = false;
+        respondingToAttack = false;
+        State = TroopGroupState.Patrolling;
+        troopAI.BeginPatrol();
     }
 
     public void Attack(Troop target)
@@ -138,6 +234,8 @@ public class TroopGroup : MonoBehaviour
         {
             if (troop == null) continue;
             if (troop.hasTarget()) continue;
+            // Jednotky bez zbraně (Cargo) k nepříteli neposíláme
+            if (troop.GetComponent<GenericAttacker>() == null) continue;
             Troop target = validTargets[UnityEngine.Random.Range(0, validTargets.Count)];
             Debug.Log($"[TroopGroup] Group {groupId} attacking enemy group {enemyGroup.GroupId} owned by {enemyGroup.OwnerClientId} with troop {troop.Type} targeting {target.Type}");
             troop.Attack(target);
@@ -164,6 +262,8 @@ public class TroopGroup : MonoBehaviour
         {
             if (troop == null) continue;
             if (troop.hasTarget()) continue;
+            // Jednotky bez zbraně (Cargo) k nepříteli neposíláme
+            if (troop.GetComponent<GenericAttacker>() == null) continue;
             Building target = enemyBuilding;
             Debug.Log($"[TroopGroup] Group {groupId} attacking enemy building {enemyBuilding.Type} owned by {enemyBuilding.OwnerClientId} with troop {troop.Type} targeting {target.Type}");
             troop.Attack(target);
@@ -176,7 +276,8 @@ public class TroopGroup : MonoBehaviour
         if(State == TroopGroupState.Attacking) return;
         if (enemyGroup == null || enemyGroup == this) return;
         Debug.Log($"[TroopGroup] Group {groupId} detected enemy group {enemyGroup.GroupId} owned by {enemyGroup.OwnerClientId}");
-        if (enemyGroup.State == TroopGroupState.Attacking || Task == TroopGroupTask.Attack)
+        // Hlídka útočí na každého nepřítele, kterého uvidí (vzdálenost od trasy hlídá TroopAI)
+        if (enemyGroup.State == TroopGroupState.Attacking || Task == TroopGroupTask.Attack || Task == TroopGroupTask.Patrol)
         {
             AttackGroup(enemyGroup);
             MarkAttacked(enemyGroup);
@@ -213,7 +314,8 @@ public class TroopGroup : MonoBehaviour
     {
         if (Task == TroopGroupTask.Attack) State = TroopGroupState.Idle;
         else if (Task == TroopGroupTask.Scout) State = TroopGroupState.Scouting;
-        else if (Task != TroopGroupTask.Harvest && Task != TroopGroupTask.Defend) State = TroopGroupState.Moving;
+        // U hlídky řídí stav TroopAI, tady ho neměníme
+        else if (Task != TroopGroupTask.Harvest && Task != TroopGroupTask.Defend && Task != TroopGroupTask.Patrol) State = TroopGroupState.Moving;
         Prune();
         int count = units.Count;
         for (int i = 0; i < count; i++) units[i].RequestMove(destination, i, count);
