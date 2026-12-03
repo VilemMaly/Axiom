@@ -92,6 +92,23 @@ public class TroopSpawner : NetworkBehaviour
         Debug.LogWarning($"[TroopSpawner] Není nastaven prefab pro refill jednotky {type}.");
     }
 
+    /// <summary>
+    /// Najde prefab jednotky daného typu (pro inspektor při hoveru nad tlačítkem).
+    /// Vrátí null, když takový prefab v seznamu není.
+    /// </summary>
+    public Troop GetTroopPrefab(TroopType type)
+    {
+        foreach (TroopEntry entry in troopPrefabs)
+        {
+            if (entry == null || entry.prefab == null) continue;
+
+            Troop troop = entry.prefab.GetComponent<Troop>();
+            if (troop != null && troop.Type == type)
+                return troop;
+        }
+        return null;
+    }
+
     [ServerRpc]
     private void RequestSpawnTroopServerRpc(int troopIndex, int groupId, int spriteIndex, ServerRpcParams rpcParams = default)
     {

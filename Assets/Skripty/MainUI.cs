@@ -67,8 +67,44 @@ public class MainUI : NetworkBehaviour
     {
         if (isResearchVisible)
             ToggleResearchVisibility();
-        else if (MapOn)
+        else if (MapOn || TroopOn || BuildingOn)
+            SetActiveTab(null);
+    }
+
+    private void Update()
+    {
+        if (!IsOwner) return;
+        if (Keyboard.current == null) return;
+
+        // Klávesové zkratky panelů: X = research, C = buildings, V = troop, B = map
+        if (Keyboard.current.xKey.wasPressedThisFrame)
+        {
+            ToggleResearchVisibility();
+        }
+        else if (Keyboard.current.cKey.wasPressedThisFrame)
+        {
+            CloseResearchIfOpen();
+            ToggleBuilding();
+        }
+        else if (Keyboard.current.vKey.wasPressedThisFrame)
+        {
+            CloseResearchIfOpen();
+            ToggleTroop();
+        }
+        else if (Keyboard.current.bKey.wasPressedThisFrame)
+        {
+            CloseResearchIfOpen();
             ToggleMap();
+        }
+    }
+
+    /// <summary>
+    /// Zavře Research panel přes ToggleResearchVisibility, aby se znovu zapnul i World UI panel.
+    /// </summary>
+    private void CloseResearchIfOpen()
+    {
+        if (isResearchVisible)
+            ToggleResearchVisibility();
     }
 
     // Zapne nebo vypne World UI panel podle bool hodnoty.
@@ -84,6 +120,22 @@ public class MainUI : NetworkBehaviour
     public void ToggleBuilding()
     {
         SetActiveTab(BuildingOn ? null : "buildings");
+    }
+
+    /// <summary>
+    /// Zavře Building panel, aby při stavění nepřekážel.
+    /// </summary>
+    public void CloseBuildingPanel()
+    {
+        if (BuildingOn) SetActiveTab(null);
+    }
+
+    /// <summary>
+    /// Znovu otevře Building panel po skončení stavění.
+    /// </summary>
+    public void OpenBuildingPanel()
+    {
+        SetActiveTab("buildings");
     }
 
     // Přepne Troop panel.

@@ -38,7 +38,13 @@ public class TroopGroup : MonoBehaviour
     public TroopGroupState State
     {
         get => state;
-        internal set { state = value; }
+        internal set
+        {
+            if (state == value) return;
+            state = value;
+            // AI běží jen na serveru – majitel skupiny potřebuje stav vidět ve svém UI
+            if (owner != null) owner.SendGroupStateToOwner(this);
+        }
     }
     public TroopGroupTask Task { get; private set; } = TroopGroupTask.Nothing;
     public event Action<Troop> UnitDespawned;

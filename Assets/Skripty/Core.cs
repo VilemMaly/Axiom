@@ -10,21 +10,38 @@ public class Core : Building
     private Animator animace;
     public event Action<ulong> coreNotFunctional;
 
+    [Header("Sklad coria")]
+    [Tooltip("Kolik coria se vejde do Core.")]
+    [SerializeField] private int coriumCapacity = 1000;
+    [Tooltip("Kolik coria je v Core hned na začátku hry.")]
+    [SerializeField] private int startingCorium = 1000;
+
+    // Počáteční corium se smí dát jen jednou
+    private bool startingCoriumGiven = false;
+
     public override void OnBuilt()
     {
         // OnBuilt se volá z OnNetworkSpawn, takže IsOperational už je true
         // a OwnerResources už je nastavené (na serveru)
         animace = this.GameObject().GetComponent<Animator>();
+        GiveStartingCorium();
     }
 
-    public void CoriumReserve(int amount, Troop transporter)
+    public override int GetCoriumCapacity()
     {
-        Debug.Log($"Core: CoriumReserve called with amount {amount} from transporter {transporter.name}");
-        if (transporter is not Cargo)
-            return;
-        Debug.Log($"Core: CoriumReserve confirmed for transporter {transporter.name}");
-        OwnerResources.Add(amount, 0); // pouze server volá tuhle funkci aby hráč nemohl podvádět
-        OpenAndCloseClientRpc();
+        return coriumCapacity;
+    }
+
+    /// <summary>
+    /// Vloží do Core počáteční corium hráče (jen jednou, jen server).
+    /// </summary>
+    private void GiveStartingCorium()
+    {
+        if (!IsServer || startingCoriumGiven) return;
+
+        startingCoriumGiven = true;
+        PutCorium(startingCorium);
+        Debug.Log($"[Core] {name} dostal počáteční corium {CoriumInStorage.Value} pro hráče {OwnerClientId}");
     }
 
     public override void onDestroy()

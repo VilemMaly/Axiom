@@ -504,7 +504,7 @@ public class ResearchInspectorUI : MonoBehaviour
             case UpgradeStatType.RepairPower:
                 return "Síla oprav";
 
-            case UpgradeStatType.MiningSpeed:
+            case UpgradeStatType.HarvestSpeed:
                 return "Rychlost těžby";
 
             case UpgradeStatType.CargoCapacity:

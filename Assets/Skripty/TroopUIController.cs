@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -43,6 +44,32 @@ public class TroopUIController : MonoBehaviour
     [SerializeField] private Toggle refillToggle;
     [Tooltip("Křížek, který je vidět, když je doplňování vypnuté (fajfku řídí sám Toggle).")]
     [SerializeField] private GameObject refillOffIcon;
+
+    [Header("Status skupiny")]
+    [Tooltip("Text, který ukazuje, co vybraná skupina právě dělá.")]
+    [SerializeField] private TMP_Text statusText;
+    [Tooltip("Barva textu, když skupina nic nedělá.")]
+    [SerializeField] private Color idleColor = new Color(0.8f, 0.8f, 0.8f);
+    [Tooltip("Barva textu, když skupina útočí.")]
+    [SerializeField] private Color attackingColor = new Color(1f, 0.25f, 0.2f);
+    [Tooltip("Barva textu, když skupina utíká.")]
+    [SerializeField] private Color fleeingColor = new Color(1f, 0.85f, 0.2f);
+    [Tooltip("Barva textu, když skupina těží.")]
+    [SerializeField] private Color harvestingColor = new Color(0.3f, 1f, 0.35f);
+    [Tooltip("Barva textu, když skupina prozkoumává.")]
+    [SerializeField] private Color scoutingColor = new Color(0.7f, 0.45f, 1f);
+    [Tooltip("Barva textu, když se skupina přesouvá.")]
+    [SerializeField] private Color movingColor = new Color(0.3f, 0.6f, 1f);
+    [Tooltip("Barva textu, když skupina vykládá suroviny.")]
+    [SerializeField] private Color depositingColor = new Color(0.6f, 1f, 0.6f);
+    [Tooltip("Barva textu, když skupina hlídkuje.")]
+    [SerializeField] private Color patrollingColor = new Color(0f, 0.9f, 1f);
+    [Tooltip("Barva textu, když se skupina vrací.")]
+    [SerializeField] private Color returningColor = new Color(1f, 0.6f, 0.2f);
+
+    // Naposledy ukázaný stav, ať text nepřepisujeme každý snímek
+    private TroopGroupState shownState;
+    private bool statusShown;
 
     private Vector2 mousePosition;
 
@@ -125,6 +152,8 @@ public class TroopUIController : MonoBehaviour
             selectedTroopGroup.UnitAdded -= TroopAdded;
         }
         selectedTroopGroup = troopGroup;
+        // Nová skupina – status se musí překreslit, i kdyby měla stejný stav jako ta stará
+        statusShown = false;
         if (selectedTroopGroup == null) return;
         UpdateTroopUI();
 
@@ -198,6 +227,21 @@ public class TroopUIController : MonoBehaviour
         return troopSlots == null
             ? null
             : troopSlots.Find(slot => slot != null && slot.SlotIndex == spriteIndex);
+    }
+
+    /// <summary>
+    /// Vrátí jednotku vybrané skupiny, která stojí v daném slotu (nebo null).
+    /// </summary>
+    public Troop GetTroopInSlot(int slotIndex)
+    {
+        if (selectedTroopGroup == null) return null;
+
+        foreach (Troop troop in selectedTroopGroup.Units)
+        {
+            if (troop != null && troop.groupSpriteIndex == slotIndex)
+                return troop;
+        }
+        return null;
     }
 
     private void UpdateTroopUI()
@@ -575,10 +619,57 @@ public class TroopUIController : MonoBehaviour
         }
     }
 
-    // Update is called once per frame
     void Update()
     {
-        
+        UpdateStatusText();
+    }
+
+    // Ukáže stav vybrané skupiny. Stav se mění v AI na serveru, proto ho hlídáme každý snímek.
+    private void UpdateStatusText()
+    {
+        if (statusText == null || selectedTroopGroup == null) return;
+
+        TroopGroupState state = selectedTroopGroup.State;
+        if (statusShown && state == shownState) return;
+
+        statusText.text = GetStatusName(state);
+        statusText.color = GetStatusColor(state);
+        shownState = state;
+        statusShown = true;
+    }
+
+    // Český popisek pro stav skupiny
+    private string GetStatusName(TroopGroupState state)
+    {
+        switch (state)
+        {
+            case TroopGroupState.Attacking: return "ÚTOČÍ";
+            case TroopGroupState.Fleeing: return "UTÍKÁ";
+            case TroopGroupState.Harvesting: return "TĚŽÍ";
+            case TroopGroupState.Scouting: return "PRŮZKUM";
+            case TroopGroupState.Moving: return "PŘESUN";
+            case TroopGroupState.Depositing: return "VYKLÁDÁ";
+            case TroopGroupState.Patrolling: return "HLÍDKUJE";
+            case TroopGroupState.Returning: return "VRACÍ SE";
+            default: return "ČEKÁ";
+        }
+    }
+
+    // Barva textu pro stav skupiny (nastavuje se v Inspektoru)
+    private Color GetStatusColor(TroopGroupState state)
+    {
+        switch (state)
+        {
+            case TroopGroupState.Attacking: return attackingColor;
+            case TroopGroupState.Fleeing: return fleeingColor;
+            case TroopGroupState.Harvesting: return harvestingColor;
+            case TroopGroupState.Scouting: return scoutingColor;
+            case TroopGroupState.Moving: return movingColor;
+            case TroopGroupState.Depositing: return depositingColor;
+            case TroopGroupState.Patrolling: return patrollingColor;
+            case TroopGroupState.Returning: return returningColor;
+            default: return idleColor;
+        }
     }
     private IEnumerator WaitForInputManager()
     {

@@ -139,51 +139,62 @@ public class Cargo : Troop
         PlayTransferEffect(harvestable.HarvestTransform.position);
     }
 
+    /// <summary>
+    /// Vyloží corium do budovy: rozestavěné budově ho dá na stavbu,
+    /// skladu (Core, Storage) ho uloží. Jednou za sekundu.
+    /// </summary>
     public void Deposit(Building building)
     {
         if (!IsServer || building == null) return;
         turretTargetPosition.Value = building.transform.position;
         status.Value = Troop.State.depositing;
-        if (building.Type != Building.BuildingType.Core)
-        {
-            if (Time.time >= nextDepositTick)
-            {
-                nextDepositTick = Time.time + 1f;
-                if (playerResources != null && CoriumCargo.Value > 0 && building.MissingCorium > 0)
-                {
-                    if (CoriumCargo.Value < DepositCoriumPerSecond)
-                    {
-                        building.ReceiveCorium(CoriumCargo.Value);
-                        CoriumCargo.Value -= CoriumCargo.Value;
-                        PlayTransferEffect(building.transform.position);
-                    }
-                    else
-                    {
-                        building.ReceiveCorium(DepositCoriumPerSecond);
-                        CoriumCargo.Value -= DepositCoriumPerSecond;
-                        PlayTransferEffect(building.transform.position);
-                    }
-                    
-                }
-            }
-        }
-        else if (building.Type == Building.BuildingType.Core)
-        {
-            if (Time.time >= nextDepositTick)
-            {
-                nextDepositTick = Time.time + 1f;
 
-                int amount = Mathf.Min(DepositCoriumPerSecond, CoriumCargo.Value);
-                Core currentCore = building as Core;
+        if (Time.time < nextDepositTick) return;
+        nextDepositTick = Time.time + 1f;
 
-                if (amount > 0)
-                {
-                    currentCore.CoriumReserve(amount, this);
-                    CoriumCargo.Value -= amount;
-                    PlayTransferEffect(currentCore.transform.position);
-                }
-            }
+        int amount = Mathf.Min(DepositCoriumPerSecond, CoriumCargo.Value);
+        if (amount <= 0) return;
+
+        if (building.MissingCorium > 0)
+        {
+            // Rozestavěná budova – corium jde na stavbu
+            amount = Mathf.Min(amount, building.MissingCorium);
+            building.ReceiveCorium(amount);
+            CoriumCargo.Value -= amount;
+            PlayTransferEffect(building.transform.position);
         }
+        else if (building.CanStoreCorium())
+        {
+            // Sklad – uloží se jen tolik, kolik se vejde
+            int stored = building.PutCorium(amount);
+            if (stored <= 0) return;
+
+            CoriumCargo.Value -= stored;
+            PlayTransferEffect(building.transform.position);
+        }
+    }
+
+    /// <summary>
+    /// Naloží corium ze skladu (Core, Storage), aby ho mohlo odvézt na stavbu.
+    /// Jednou za sekundu.
+    /// </summary>
+    public void Withdraw(Building building)
+    {
+        if (!IsServer || building == null) return;
+        turretTargetPosition.Value = building.transform.position;
+        status.Value = Troop.State.depositing;
+
+        if (Time.time < nextDepositTick) return;
+        nextDepositTick = Time.time + 1f;
+
+        int amount = Mathf.Min(DepositCoriumPerSecond, MaxCargo - CoriumCargo.Value);
+        if (amount <= 0) return;
+
+        int taken = building.TakeCorium(amount);
+        if (taken <= 0) return;
+
+        CoriumCargo.Value += taken;
+        PlayTransferEffect(building.transform.position);
     }
 
     public override void MoveTo(Vector3 destination)

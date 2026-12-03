@@ -80,10 +80,15 @@ public enum UpgradeStatType
     SightRange,
     DepositSpeed,
     RepairPower,
-    MiningSpeed,
+    // Kolik Coria za sekundu vytěží Cargo (dřív MiningSpeed, pořadí zůstává).
+    HarvestSpeed,
     CargoCapacity,
 
     // Nové upgrady podporované NavMeshAgentem.
     AgentAcceleration,
-    TurnSpeed
+    TurnSpeed,
+
+    // Jen pro budovy s BuildingSpawnerem (továrny): kolik Coria za sekundu
+    // umí továrna "nalít" do výroby jednotky.
+    ProductionSpeed
 }

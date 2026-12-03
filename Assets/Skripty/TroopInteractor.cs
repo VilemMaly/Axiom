@@ -129,6 +129,32 @@ public class TroopInteractor : NetworkBehaviour
         {
             Send = new ClientRpcSendParams { TargetClientIds = new[] { requestingClientId } }
         });
+
+        // Klient mohl skupinu právě vytvořit – pošleme mu i její aktuální stav
+        if (groupExists) SendGroupStateToOwner(group);
+    }
+
+    /// <summary>
+    /// Server pošle majiteli skupiny její nový stav, aby ho mohl ukázat v UI.
+    /// </summary>
+    internal void SendGroupStateToOwner(TroopGroup group)
+    {
+        if (!IsServer || !IsSpawned || group == null) return;
+        // Host má skupinu přímo u sebe, nic posílat nemusí
+        if (IsOwner) return;
+
+        ClientRpcParams rpcParams = new ClientRpcParams();
+        rpcParams.Send = new ClientRpcSendParams { TargetClientIds = new[] { OwnerClientId } };
+        GroupStateClientRpc(group.GroupId, (int)group.State, rpcParams);
+    }
+
+    [ClientRpc]
+    private void GroupStateClientRpc(int groupId, int stateValue, ClientRpcParams rpcParams = default)
+    {
+        if (IsServer) return;
+        TroopGroup group = FindGroupById(groupId);
+        if (group == null) return;
+        group.State = (TroopGroupState)stateValue;
     }
 
     [ClientRpc]

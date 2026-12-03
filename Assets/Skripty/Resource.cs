@@ -2,6 +2,15 @@ using Unity.Netcode;
 using UnityEngine;
 
 /// <summary>
+/// Druhy surovin na mapě. Podle typu inspektor najde správný popisek.
+/// </summary>
+public enum ResourceType
+{
+    Krystal,
+    Scrap
+}
+
+/// <summary>
 /// Základní třída pro sběratelné suroviny na mapě (Corium a případně další
 /// typy v budoucnu). Konkrétní chování těžby (kolik se ubere, co se stane
 /// po vyčerpání, komu se surovina připíše) řeší potomci - viz Corium.
@@ -9,7 +18,17 @@ using UnityEngine;
 public abstract class Resource : NetworkBehaviour, IHarvestable
 {
     public NetworkVariable<int> CoriumAmount = new(writePerm: NetworkVariableWritePermission.Server);
+    // Kolik coria surovina měla na začátku – inspektor ukazuje "zbývá / max"
+    public NetworkVariable<int> MaxCoriumAmount = new(writePerm: NetworkVariableWritePermission.Server);
     public int SpawnAmount = 100; // výchozí množství coria při spawnování resource
+
+    /// <summary>
+    /// Typ suroviny pro inspektor. Základ je krystal, Scrap si to přepíše.
+    /// </summary>
+    public virtual ResourceType Type
+    {
+        get { return ResourceType.Krystal; }
+    }
     public bool Depleted => CoriumAmount.Value <= 0;
     public Transform HarvestTransform => transform;
 
@@ -26,6 +45,7 @@ public abstract class Resource : NetworkBehaviour, IHarvestable
         if (IsServer)
         {
             CoriumAmount.Value = SpawnAmount; // Příklad: výchozí množství coria
+            MaxCoriumAmount.Value = SpawnAmount;
         }
     }
     public virtual void DepleteResource(Troop harvester, int amount)

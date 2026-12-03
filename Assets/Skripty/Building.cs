@@ -66,6 +66,12 @@ public abstract class Building : NetworkBehaviour, IDamageable
         new NetworkVariable<int>(
             writePerm: NetworkVariableWritePermission.Server);
 
+    // Corium uložené ve skladu budovy (jen Core a Storage).
+    // Pozor: StoredCorium výš je něco jiného – to je corium vložené do stavby.
+    public NetworkVariable<int> CoriumInStorage =
+        new NetworkVariable<int>(
+            writePerm: NetworkVariableWritePermission.Server);
+
     protected PlayerResources OwnerResources { get; private set; }
 
     // Budova existuje a může přijímat damage / fungovat.
@@ -102,6 +108,9 @@ public abstract class Building : NetworkBehaviour, IDamageable
         
         if (StoredCorium.Value >= RequiredCorium)
         {
+            // Pamatujeme si, jestli se budova dostavěla právě teď (a ne už dřív).
+            bool justFinished = !IsConstructionComplete.Value;
+
             if (IsServer)
             {
                 StoredCorium.Value = RequiredCorium;
@@ -117,6 +126,13 @@ public abstract class Building : NetworkBehaviour, IDamageable
             {
                 Health.Value = MaxHealth;
                 UpdateBuildingObstacle();
+
+                if (justFinished)
+                    ApplyResearchAfterBuilt();
+
+                // Dostavěný sklad zvýší hráči maximální corium
+                if (justFinished && GetCoriumCapacity() > 0 && OwnerResources != null)
+                    OwnerResources.RecalculateCorium();
             }
         }
 
@@ -249,10 +265,31 @@ public abstract class Building : NetworkBehaviour, IDamageable
         {
             SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, scrapDropped);
         }
+
+        // Zničený sklad už se nepočítá – hráč přijde o jeho corium i kapacitu
+        if (IsServer && GetCoriumCapacity() > 0 && OwnerResources != null && OwnerResources.IsSpawned)
+            OwnerResources.RecalculateCorium();
         
         base.OnNetworkDespawn();
     }
     
+    /// <summary>
+    /// Po dostavění se budova podívá, co má hráč vyzkoumané, a požádá
+    /// TechResolver o upgrady, které platí až pro hotovou budovu (rychlost výroby).
+    /// </summary>
+    private void ApplyResearchAfterBuilt()
+    {
+        if (!IsServer) return;
+
+        if (!NetworkManager.Singleton.ConnectedClients.TryGetValue(OwnerClientId, out var ownerClient) ||
+            ownerClient.PlayerObject == null)
+            return;
+
+        TechResolver techResolver = ownerClient.PlayerObject.GetComponent<TechResolver>();
+        if (techResolver != null)
+            techResolver.ApplyProductionSpeed(this);
+    }
+
     public virtual void onDestroy()
     {
         
@@ -260,6 +297,67 @@ public abstract class Building : NetworkBehaviour, IDamageable
     public virtual void OnBuilt()
     {
         UpdateBuildingObstacle();
+    }
+
+    // ============================================================
+    // SKLAD CORIA (Core a Storage)
+    // ============================================================
+
+    /// <summary>
+    /// Kolik coria se do budovy vejde. 0 = budova corium neskladuje.
+    /// Přepisují ji jen Core a Storage.
+    /// </summary>
+    public virtual int GetCoriumCapacity()
+    {
+        return 0;
+    }
+
+    /// <summary>
+    /// True, když budova umí skladovat corium (je to sklad a je dostavěná).
+    /// </summary>
+    public bool CanStoreCorium()
+    {
+        if (GetCoriumCapacity() <= 0) return false;
+        if (!IsSpawned) return false;
+        return IsConstructionComplete.Value;
+    }
+
+    /// <summary>
+    /// Kolik coria se ještě do skladu vejde.
+    /// </summary>
+    public int GetFreeCoriumSpace()
+    {
+        return GetCoriumCapacity() - CoriumInStorage.Value;
+    }
+
+    /// <summary>
+    /// Uloží corium do skladu (jen server). Vrátí, kolik se opravdu vešlo.
+    /// </summary>
+    public int PutCorium(int amount)
+    {
+        if (!IsServer || amount <= 0 || !CanStoreCorium()) return 0;
+
+        int added = Mathf.Min(amount, GetFreeCoriumSpace());
+        if (added <= 0) return 0;
+
+        CoriumInStorage.Value += added;
+        if (OwnerResources != null) OwnerResources.RecalculateCorium();
+        return added;
+    }
+
+    /// <summary>
+    /// Vezme corium ze skladu (jen server). Vrátí, kolik se opravdu vzalo.
+    /// </summary>
+    public int TakeCorium(int amount)
+    {
+        if (!IsServer || amount <= 0 || !CanStoreCorium()) return 0;
+
+        int taken = Mathf.Min(amount, CoriumInStorage.Value);
+        if (taken <= 0) return 0;
+
+        CoriumInStorage.Value -= taken;
+        if (OwnerResources != null) OwnerResources.RecalculateCorium();
+        return taken;
     }
 
     private void OnConstructionCompleteChanged(bool previousValue, bool newValue)
@@ -534,7 +632,8 @@ public abstract class Building : NetworkBehaviour, IDamageable
 
         if (!OwnerResources.TrySpend(
             actualCoriumConsumption,
-            actualEnergyConsumption))
+            actualEnergyConsumption,
+            transform.position))
         {
             IsOperational = false;
 
@@ -555,7 +654,8 @@ public abstract class Building : NetworkBehaviour, IDamageable
         // Produkce proběhne až po úspěšném zaplacení provozu.
         OwnerResources.Add(
             CoriumProduction,
-            EnergyProduction
+            EnergyProduction,
+            transform.position
         );
         /*
         Debug.Log(

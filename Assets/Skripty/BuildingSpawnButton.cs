@@ -1,14 +1,22 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
-/// <summary>Vizuální stav tlačítka pro jeden typ budovy.</summary>
-public class BuildingSpawnButton : MonoBehaviour
+/// <summary>
+/// Vizuální stav tlačítka pro jeden typ budovy.
+/// Při najetí myší ukáže budovu a její cenu v inspektoru.
+/// </summary>
+public class BuildingSpawnButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     public Building.BuildingType buildingType;
     public bool unlocked;
     public Sprite lockedSprite;
     public Sprite unlockedSprite;
     private Image lockIcon;
+
+    private Inspector inspector;
+    private BuildingPlacementController placementController;
+    private bool hovered;
 
     private void Awake()
     {
@@ -35,6 +43,37 @@ public class BuildingSpawnButton : MonoBehaviour
 
     // Zachová kompatibilitu s pojmenováním použitém v TroopSpawnButton.
     public void UnLock() => Unlock();
+
+    /// <summary>Najetí myší – ukáže budovu a její cenu v inspektoru.</summary>
+    public void OnPointerEnter(PointerEventData eventData)
+    {
+        // UI je dítě hráče, takže inspektor i controller najdeme v rodičích
+        if (inspector == null) inspector = GetComponentInParent<Inspector>();
+        if (placementController == null) placementController = GetComponentInParent<BuildingPlacementController>();
+        if (inspector == null || placementController == null) return;
+
+        inspector.ShowBuildingPrefab(placementController.GetBuildingPrefab(buildingType));
+        hovered = true;
+    }
+
+    public void OnPointerExit(PointerEventData eventData)
+    {
+        StopHover();
+    }
+
+    // Když se panel schová pod myší, OnPointerExit nepřijde – zavřeme inspektor tady
+    private void OnDisable()
+    {
+        StopHover();
+    }
+
+    private void StopHover()
+    {
+        if (!hovered) return;
+
+        hovered = false;
+        if (inspector != null) inspector.EndUiHover();
+    }
 
     private void RefreshLockImage()
     {

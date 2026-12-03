@@ -24018,7 +24018,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 2901248539
+  GlobalObjectIdHash: 2584874171
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -24114,7 +24114,6 @@ MonoBehaviour:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
-  startingCorium: 1000
   startingEnergy: 500
   coriumText: {fileID: 1144617787207869410}
   coriumStatusText: {fileID: 2504720771850270178}
@@ -24229,7 +24228,7 @@ MonoBehaviour:
   raycastMaxDistance: 200
   obstacleLayerMask:
     serializedVersion: 2
-    m_Bits: 1537
+    m_Bits: 1793
   troopPrefabs:
   - troopName: Cargo
     prefab: {fileID: 1740923664320254884, guid: eb536a06e7e5cc14587840d4ed60f11f, type: 3}
@@ -24310,7 +24309,7 @@ MonoBehaviour:
   raycastMaxDistance: 200
   obstacleLayerMask:
     serializedVersion: 2
-    m_Bits: 1537
+    m_Bits: 1793
   buildingPrefabs:
   - buildingName: Core
     type: 0
@@ -24545,6 +24544,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: a05fdb324b4f91040bf6306f7091e570, type: 2}
   - {fileID: 11400000, guid: b20edd2f64e793e4a997e8c7d036278c, type: 2}
   - {fileID: 11400000, guid: 44acc8c50989ff64c84cf9b7380a64a6, type: 2}
+  - {fileID: 11400000, guid: 8b5e5ed2d39c4ba1a3123e21060a3471, type: 2}
+  - {fileID: 11400000, guid: df1e7ef23e824a1bad787965cba13b16, type: 2}
 --- !u!114 &5094601715524805211
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24610,6 +24611,16 @@ MonoBehaviour:
   troopSpawner: {fileID: 8782758606969523537}
   refillToggle: {fileID: 5175191990883683188}
   refillOffIcon: {fileID: 8936656059098826362}
+  statusText: {fileID: 5354403727267925100}
+  idleColor: {r: 0.8, g: 0.8, b: 0.8, a: 1}
+  attackingColor: {r: 1, g: 0.25, b: 0.2, a: 1}
+  fleeingColor: {r: 1, g: 0.85, b: 0.2, a: 1}
+  harvestingColor: {r: 0.3, g: 1, b: 0.35, a: 1}
+  scoutingColor: {r: 0.7, g: 0.45, b: 1, a: 1}
+  movingColor: {r: 0.3, g: 0.6, b: 1, a: 1}
+  depositingColor: {r: 0.6, g: 1, b: 0.6, a: 1}
+  patrollingColor: {r: 0, g: 0.9, b: 1, a: 1}
+  returningColor: {r: 1, g: 0.6, b: 0.2, a: 1}
   graphicRaycaster: {fileID: 3621932800149355816}
   eventSystem: {fileID: 0}
 --- !u!114 &4726813501743124658
@@ -24625,6 +24636,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ResourceManager
   ShowTopMostFoldoutHeaderGroup: 1
+  dangerRadius: 20
+  dangerForgetTime: 240
 --- !u!114 &4462426801810490973
 MonoBehaviour:
   m_ObjectHideFlags: 0

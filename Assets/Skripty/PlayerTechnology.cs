@@ -489,7 +489,28 @@ public class PlayerTechnology : NetworkBehaviour
 
         foreach (UpgradeDefinition upgrade in completedResearch.Upgrades)
         {
-            if (upgrade == null || !upgrade.BuildingTierUpgrade || upgrade.BuildingUpgradeTier < 1)
+            if (upgrade == null)
+                continue;
+
+            // Rychlost výroby se hned projeví i u továren, které hráč už má.
+            if (upgrade.TargetType == UpgradeTargetType.Building &&
+                upgrade.StatType == UpgradeStatType.ProductionSpeed)
+            {
+                TechResolver techResolver = GetComponent<TechResolver>();
+                if (techResolver != null)
+                    techResolver.ApplyProductionSpeedToExistingBuildings(upgrade);
+            }
+
+            // Rychlost těžby a předávání Coria se hned projeví i u jednotek, které hráč už má.
+            if (upgrade.TargetType == UpgradeTargetType.Troop &&
+                (upgrade.StatType == UpgradeStatType.HarvestSpeed || upgrade.StatType == UpgradeStatType.DepositSpeed))
+            {
+                TechResolver techResolver = GetComponent<TechResolver>();
+                if (techResolver != null)
+                    techResolver.ApplyUpgradeToExistingTroops(upgrade);
+            }
+
+            if (!upgrade.BuildingTierUpgrade || upgrade.BuildingUpgradeTier < 1)
                 continue;
 
             RequestBuildingUpgradeClientRpc(

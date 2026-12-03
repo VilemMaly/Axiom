@@ -4,6 +4,8 @@ using UnityEngine;
 
 public class PlayerResources : NetworkBehaviour
 {
+    // Corium a MaxCorium jsou jen součet všech skladů hráče (Core + Storage).
+    // Nastavuje je RecalculateCorium(), nikdy je neměň přímo.
     public NetworkVariable<int> Corium = new NetworkVariable<int>(100);
     public NetworkVariable<int> Energy = new NetworkVariable<int>(50);
     public NetworkVariable<int> MaxCorium = new NetworkVariable<int>(200);
@@ -11,7 +13,7 @@ public class PlayerResources : NetworkBehaviour
     public NetworkVariable<int> Cores = new NetworkVariable<int>(0);
     public NetworkVariable<int> Atlas = new NetworkVariable<int>(0);
 
-    [SerializeField] private int startingCorium = 100;
+    // Počáteční corium je teď v Core (Core.startingCorium)
     [SerializeField] private int startingEnergy = 50;
 
     [Header("HUD refs")]
@@ -32,9 +34,10 @@ public class PlayerResources : NetworkBehaviour
 
         if (IsServer)
         {
-            Corium.Value = startingCorium;
+            // Corium se doplní, až se postaví Core se svým počátečním coriem
+            Corium.Value = 0;
             Energy.Value = startingEnergy;
-            MaxCorium.Value = startingCorium;
+            MaxCorium.Value = 0;
             MaxEnergy.Value = startingEnergy;
         }
 
@@ -103,7 +106,18 @@ public class PlayerResources : NetworkBehaviour
     void UpdateCoriumText() => coriumText.text = $"{Corium.Value}";
     void UpdateEnergyText(int value) => energyText.text = $"{value}";
 
+    /// <summary>
+    /// Utratí corium a energii. Corium se bere z Core (když není, z libovolného skladu).
+    /// </summary>
     public bool TrySpend(int coriumCost, int energyCost)
+    {
+        return TrySpend(coriumCost, energyCost, GetCorePosition());
+    }
+
+    /// <summary>
+    /// Utratí corium a energii. Corium se bere nejdřív z nejbližšího skladu k pozici.
+    /// </summary>
+    public bool TrySpend(int coriumCost, int energyCost, Vector3 position)
     {
         if (coriumCost <= 0 && energyCost <= 0)
         {
@@ -116,7 +130,7 @@ public class PlayerResources : NetworkBehaviour
         if (Corium.Value < coriumCost || Energy.Value < energyCost)
             return false;
 
-        Corium.Value -= coriumCost;
+        TakeCoriumFromStorages(coriumCost, position);
         Energy.Value -= energyCost;
         /*
         Debug.Log($"[PlayerResources] {name} hráč {OwnerClientId} utratil: " +
@@ -125,25 +139,25 @@ public class PlayerResources : NetworkBehaviour
         return true;
     }
 
+    /// <summary>
+    /// Přidá corium a energii. Corium se uloží do Core (když není, do libovolného skladu).
+    /// </summary>
     public void Add(int corium, int energy)
+    {
+        Add(corium, energy, GetCorePosition());
+    }
+
+    /// <summary>
+    /// Přidá corium a energii. Corium se uloží nejdřív do nejbližšího skladu k pozici.
+    /// </summary>
+    public void Add(int corium, int energy, Vector3 position)
     {
         Debug.Log($"[PlayerResources] {name} hráč {OwnerClientId} získal: " +
             $"{corium} coria, {energy} energie. " +
             $"Předtím měl: {Corium.Value} coria, {Energy.Value} energie.");
-        if(Corium.Value + corium < MaxCorium.Value)
-            Corium.Value += corium;
-        if(Energy.Value + energy < MaxEnergy.Value)
-            Energy.Value += energy;
-    }
-
-    /// <summary>
-    /// Zvýší maximální kapacitu coria (volá Storage při dostavění).
-    /// </summary>
-    public void AddMaxCorium(int amount)
-    {
-        MaxCorium.Value += amount;
-        Debug.Log($"[PlayerResources] {name} přidal +{amount} max coria hráči {OwnerClientId}. " +
-        $"Nový max: {MaxCorium.Value}");
+        // Přidáme jen tolik, kolik se vejde do skladů, zbytek propadne
+        PutCoriumToStorages(corium, position);
+        Energy.Value = Mathf.Min(Energy.Value + energy, MaxEnergy.Value);
     }
 
     public void AddMaxEnergy(int amount)
@@ -162,14 +176,126 @@ public class PlayerResources : NetworkBehaviour
         MaxEnergy.Value -= amount;
     }
 
+    // ============================================================
+    // CORIUM VE SKLADECH (Core a Storage)
+    // ============================================================
+
     /// <summary>
-    /// Sníží maximální kapacitu coria (volá Storage při zničení).
-    /// Aktuální corium se ořízne, pokud přesáhne nový limit.
+    /// Spočítá corium a maximální corium hráče jako součet všech jeho skladů.
+    /// Volá se (jen na serveru), kdykoliv se corium ve skladu změní,
+    /// nebo když se sklad postaví či zničí.
     /// </summary>
-    public void RemoveMaxCorium(int amount)
+    public void RecalculateCorium()
     {
-        MaxCorium.Value = Mathf.Max(0, MaxCorium.Value - amount);
-        if (Corium.Value > MaxCorium.Value)
-            Corium.Value = MaxCorium.Value;
+        if (!IsServer) return;
+
+        BuildingInteractor interactor = GetComponent<BuildingInteractor>();
+        if (interactor == null) return;
+
+        int total = 0;
+        int max = 0;
+
+        foreach (Building building in interactor.MyBuildings)
+        {
+            if (building == null || !building.CanStoreCorium()) continue;
+
+            total += building.CoriumInStorage.Value;
+            max += building.GetCoriumCapacity();
+        }
+
+        MaxCorium.Value = max;
+        Corium.Value = total;
+    }
+
+    /// <summary>
+    /// Vezme corium ze skladů, nejdřív z toho nejbližšího k pozici.
+    /// </summary>
+    private void TakeCoriumFromStorages(int amount, Vector3 position)
+    {
+        BuildingInteractor interactor = GetComponent<BuildingInteractor>();
+        if (interactor == null) return;
+
+        // Dokud zbývá co vzít, bereme z nejbližšího skladu, který ještě něco má
+        while (amount > 0)
+        {
+            Building nearest = null;
+            float nearestDistance = float.MaxValue;
+
+            foreach (Building building in interactor.MyBuildings)
+            {
+                if (building == null || !building.CanStoreCorium()) continue;
+                if (building.CoriumInStorage.Value <= 0) continue;
+
+                float distance = (building.transform.position - position).sqrMagnitude;
+                if (distance < nearestDistance)
+                {
+                    nearest = building;
+                    nearestDistance = distance;
+                }
+            }
+
+            // Žádný sklad už nic nemá
+            if (nearest == null) return;
+
+            int taken = nearest.TakeCorium(amount);
+            // Pojistka proti nekonečné smyčce
+            if (taken <= 0) return;
+            amount -= taken;
+        }
+    }
+
+    /// <summary>
+    /// Uloží corium do skladů, nejdřív do toho nejbližšího k pozici.
+    /// Co se nikam nevejde, propadne.
+    /// </summary>
+    private void PutCoriumToStorages(int amount, Vector3 position)
+    {
+        BuildingInteractor interactor = GetComponent<BuildingInteractor>();
+        if (interactor == null) return;
+
+        // Dokud zbývá co uložit, dáváme do nejbližšího skladu, který má volné místo
+        while (amount > 0)
+        {
+            Building nearest = null;
+            float nearestDistance = float.MaxValue;
+
+            foreach (Building building in interactor.MyBuildings)
+            {
+                if (building == null || !building.CanStoreCorium()) continue;
+                if (building.GetFreeCoriumSpace() <= 0) continue;
+
+                float distance = (building.transform.position - position).sqrMagnitude;
+                if (distance < nearestDistance)
+                {
+                    nearest = building;
+                    nearestDistance = distance;
+                }
+            }
+
+            // Všechny sklady jsou plné
+            if (nearest == null) return;
+
+            int added = nearest.PutCorium(amount);
+            // Pojistka proti nekonečné smyčce
+            if (added <= 0) return;
+            amount -= added;
+        }
+    }
+
+    /// <summary>
+    /// Pozice prvního Core hráče. Když Core není, vrátí pozici hráče.
+    /// </summary>
+    private Vector3 GetCorePosition()
+    {
+        BuildingInteractor interactor = GetComponent<BuildingInteractor>();
+        if (interactor == null) return transform.position;
+
+        foreach (Building building in interactor.MyBuildings)
+        {
+            if (building != null && building.Type == Building.BuildingType.Core)
+                return building.transform.position;
+        }
+
+        return transform.position;
     }
 }

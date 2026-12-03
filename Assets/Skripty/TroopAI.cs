@@ -83,6 +83,8 @@ public class TroopAI : MonoBehaviour
     private Vector3 strongestThreatPosition;
     private TroopGroup strongestEnemyGroup;
     private float strongestEnemyGroupStrength;
+    // True = skupina má plno a jede vykládat, false = skupina těží
+    private bool harvestDelivering;
 
     /// <summary>Surovina, kterou skupina právě těží (nebo null).</summary>
     public Resource HarvestTarget { get { return harvestTarget; } }
@@ -123,9 +125,11 @@ public class TroopAI : MonoBehaviour
         // Nový rozkaz – cíl se hned vybere znovu
         harvestTarget = null;
         nextHarvestRethink = 0f;
+        // Začíná se těžbou; když už jsou Carga plná, hned se přepne na vykládání
+        harvestDelivering = false;
 
         if (group != null)
-            group.State = TroopGroupState.Harvesting;
+            group.State = TroopGroupState.Moving;
     }
 
     /// <summary>Spustí hlídku od začátku – skupina nejdřív dojde na začáteční bod.</summary>
@@ -1175,210 +1179,564 @@ public class TroopAI : MonoBehaviour
 
     #region Sběr a ukládání surovin
 
+    // POZNÁMKA PRO DALŠÍ ÚPRAVY (i pro AI asistenty):
+    // Sběrná skupina se chová jako CELEK, ne každé Cargo samo za sebe.
+    // - Fázi drží pole harvestDelivering (false = těžba, true = vykládání).
+    // - Těžba: nezaplněná Carga těží, plná zastaví (StopAndWait) a čekají na ostatní.
+    // - Až jsou plná všechna (nebo není co těžit a něco vezeme), jede celá skupina
+    //   vyložit do JEDNÉ společné budovy (FindDepositTarget podle středu skupiny).
+    // - Prázdná Carga čekají, až vyloží všechna, pak jede celá skupina zpátky těžit.
+    // - Bojové jednotky jen doprovází Carga (UpdateEscorts), takže jedou s nimi.
+    // - Sklady coria jsou Core a Storage. Vykládá se do nejbližšího skladu s volným místem.
+    // - Když nějaká stavba potřebuje corium a sklad s coriem je blíž než surovina,
+    //   Carga si corium naloží ve skladu (UpdatePickingUp) a odvezou ho na stavbu.
+    // - group.State tu slouží hlavně pro UI (TroopUIController): Moving = jede k surovině,
+    //   Harvesting = těží, Returning = veze náklad, Depositing = vykládá, Idle = čeká.
+    //   Nastavuj ho jen přes SetHarvestState – ten nepřepíše Attacking ani Fleeing.
+    // - Neměň to zpátky na samostatné rozhodování jednotlivých Carg.
+
+    /// <summary>
+    /// Sběr jako celek. Skupina má dvě fáze:
+    /// 1. těžba – všechna Carga těží, plná Carga čekají na ostatní,
+    /// 2. vykládání – až jsou všechna plná, jedou spolu do stejné budovy
+    ///    a až jsou všechna prázdná, jedou spolu zpátky těžit.
+    /// </summary>
     private void UpdateHarvestOrders()
     {
-        foreach (Troop troop in group.Units)
+        if (group.Owner == null || group.Owner.BuildingInteractor == null)
+            return;
+
+        List<Cargo> cargos = GetGroupCargos();
+        if (cargos.Count == 0) return;
+
+        IReadOnlyList<Building> buildings = group.Owner.BuildingInteractor.MyBuildings;
+
+        // Když je sklad hráče plný a žádná stavba corium nepotřebuje, nemá smysl těžit
+        if (IsPlayerStorageFull() && !AnyBuildingNeedsCorium(buildings))
         {
-            if (!(troop is Cargo cargo)) continue;
+            foreach (Cargo cargo in cargos)
+                WaitWithFullStorage(cargo);
 
-            if (group.Owner == null || group.Owner.BuildingInteractor == null)
-                return;
+            SetHarvestState(TroopGroupState.Idle);
+            return;
+        }
 
-            IReadOnlyList<Building> buildings = group.Owner.BuildingInteractor.MyBuildings;
+        // Sklad, ze kterého je výhodnější vzít corium na stavbu než těžit (nebo null)
+        Building pickupStorage = null;
+        if (!harvestDelivering)
+            pickupStorage = FindPickupStorage(buildings, Center());
 
-            // ================================================
-            // SBĚR SUROVIN
-            // ================================================
-
-            if (!cargo.IsCargoFull && !(cargo.IsDepositing.Value && cargo.HasCargo))
+        // Přepnutí fáze
+        if (!harvestDelivering && pickupStorage != null)
+        {
+            // Nakládá se ze skladu – jede se, až jsou všechna Carga plná
+            if (AllCargosFull(cargos))
             {
-                cargo.IsDepositing.Value = false;
-                cargo.IsHarvesting.Value = false;
-
-                // Cíl vybírá celá skupina podle skóre (viz ChooseBestResource)
-                ResourceManager resourceManager = group.Owner.ResourceManager;
-
-                // Vyhledání surovin v okolí samotné jednotky.
-                Resource scannedResource = null;
-                float scannedResourceDistance = float.MaxValue;
-                bool targetInSight = false;
-
-                foreach (Resource resource in cargo.Scan<Resource>(TroopScanType.Scrap))
-                {
-                    Debug.Log("[TroopAI] Scan scrapu kolem sebe");
-
-                    if (resource == null || resource.Depleted || resource.CoriumAmount.Value <= 0)
-                        continue;
-
-                    if (resource is Scrap)
-                    {
-                        resourceManager.RegisterScrap(resource as Scrap);
-                    }
-
-                    if (resource == harvestTarget) targetInSight = true;
-
-                    // Cestou se těží jen bezpečné suroviny
-                    if (!IsSafeNearbyResource(resource, resourceManager)) continue;
-
-                    float distance = (resource.transform.position - cargo.transform.position).sqrMagnitude;
-
-                    if (distance < scannedResourceDistance)
-                    {
-                        scannedResource = resource;
-                        scannedResourceDistance = distance;
-                    }
-                }
-
-                // Pokud není dostupná žádná surovina, jednotka ukončí aktuální úkol.
-                if (harvestTarget == null)
-                {
-                    Debug.Log("[TroopAI] Žádný resource poblíž");
-                    cargo.StopCurrentTask();
-                    cargo.status.Value = Troop.State.idle;
-                    continue;
-                }
-
-                // Vyhledání koria v okolí jednotky.
-                foreach (Resource resource in cargo.Scan<Resource>(TroopScanType.Coria))
-                {
-                    Debug.Log("[TroopAI] Scan coria kolem sebe");
-
-                    if (resource == null || resource.Depleted || resource.CoriumAmount.Value <= 0)
-                        continue;
-
-                    if (resource == harvestTarget) targetInSight = true;
-
-                    // Cestou se těží jen bezpečné suroviny
-                    if (!IsSafeNearbyResource(resource, resourceManager)) continue;
-
-                    float distance = (resource.transform.position - cargo.transform.position).sqrMagnitude;
-
-                    if (distance < scannedResourceDistance)
-                    {
-                        Debug.Log("[TroopAI] Našlo se korium kolem sebe");
-                        scannedResource = resource;
-                        scannedResourceDistance = distance;
-                    }
-                }
-
-                // Vybraný cíl skupiny má přednost, když ho Cargo vidí.
-                if (targetInSight)
-                    scannedResource = harvestTarget;
-
-                // Cargo jde jinam než k cíli (cíl se mezitím změnil) – musí dostat nový rozkaz.
-                bool goingElsewhere =
-                    FlatDistance(cargo.AgentDestination, harvestTarget.transform.position) > harvestRetargetDistance;
-
-                // Zahájení sběru nebo přesun k vybrané surovině.
-                if (scannedResource != null)
-                {
-                    Debug.Log("[TroopAI] cargo harvestuje");
-                    cargo.IsHarvesting.Value = true;
-                    cargo.Harvest(scannedResource);
-                }
-                else if (cargo.status.Value != Troop.State.moving || !cargo.IsMoving || goingElsewhere)
-                {
-                    Debug.Log("[TroopAI] pohyb k vybrané surovině");
-                    cargo.MoveTo(harvestTarget.transform.position);
-                }
-
-                continue;
-            }
-
-            // ================================================
-            // UKLÁDÁNÍ SUROVIN
-            // ================================================
-
-            cargo.IsHarvesting.Value = false;
-
-            // Vyhledání nejbližší budovy, která potřebuje Corium.
-            Building depositTarget = null;
-            Building.BuildingType selectedBuildingType = Building.BuildingType.Core;
-            float depositDistance = float.MaxValue;
-
-            foreach (Building building in buildings)
-            {
-                if (building == null ||
-                    building.OwnerClientId != group.OwnerClientId ||
-                    building.MissingCorium <= 0)
-                    continue;
-
-                float distance = (building.transform.position - cargo.transform.position).sqrMagnitude;
-
-                if (distance < depositDistance)
-                {
-                    depositTarget = building;
-                    selectedBuildingType = building.Type;
-                    depositDistance = distance;
-                }
-            }
-
-            // Pokud žádná budova nepotřebuje Corium, vyhledá nejbližší Core.
-            if (depositTarget == null)
-            {
-                float nearestCoreDistance = float.MaxValue;
-
-                foreach (Building building in buildings)
-                {
-                    if (building == null ||
-                        building.OwnerClientId != group.OwnerClientId ||
-                        building.Type != Building.BuildingType.Core)
-                        continue;
-
-                    float distance = (building.transform.position - cargo.transform.position).sqrMagnitude;
-
-                    if (distance < nearestCoreDistance)
-                    {
-                        depositTarget = building;
-                        selectedBuildingType = building.Type;
-                        nearestCoreDistance = distance;
-                    }
-                }
-            }
-
-            // Pokud není dostupná žádná cílová budova, jednotka ukončí úkol.
-            if (depositTarget == null)
-            {
-                cargo.IsDepositing.Value = false;
-                cargo.StopCurrentTask();
-                cargo.status.Value = Troop.State.idle;
-                continue;
-            }
-
-            // Vyhledání vhodné budovy v okolí jednotky.
-            Building scannedBuilding = null;
-            float scannedBuildingDistance = float.MaxValue;
-
-            foreach (Building building in cargo.Scan<Building>(TroopScanType.Building))
-            {
-                if (building == null ||
-                    building.OwnerClientId != group.OwnerClientId ||
-                    building.Type != selectedBuildingType ||
-                    (selectedBuildingType != Building.BuildingType.Core && building.MissingCorium <= 0))
-                    continue;
-
-                float distance = (building.transform.position - cargo.transform.position).sqrMagnitude;
-
-                if (distance < scannedBuildingDistance)
-                {
-                    scannedBuilding = building;
-                    scannedBuildingDistance = distance;
-                }
-            }
-
-            // Zahájení ukládání nebo přesun k cílové budově.
-            if (scannedBuilding != null)
-            {
-                cargo.IsDepositing.Value = true;
-                cargo.Deposit(scannedBuilding);
-            }
-            else if (cargo.status.Value != Troop.State.moving || !cargo.IsMoving)
-            {
-                cargo.MoveTo(depositTarget.transform.position);
+                harvestDelivering = true;
+                Debug.Log($"[TroopAI] Skupina {group.GroupId} naložila corium ze skladu, jede stavět");
             }
         }
+        else if (!harvestDelivering && ShouldStartDelivering(cargos))
+        {
+            harvestDelivering = true;
+            Debug.Log($"[TroopAI] Skupina {group.GroupId} má plno, jede vyložit");
+        }
+        else if (harvestDelivering && !AnyCargoHasCorium(cargos))
+        {
+            harvestDelivering = false;
+            Debug.Log($"[TroopAI] Skupina {group.GroupId} vyložila vše, jede zpátky těžit");
+        }
+
+        if (harvestDelivering)
+            UpdateDelivering(cargos, buildings);
+        else if (pickupStorage != null)
+            UpdatePickingUp(cargos, pickupStorage);
+        else
+            UpdateCollecting(cargos);
     }
 
+
+    // Všechna Carga ve skupině.
+    private List<Cargo> GetGroupCargos()
+    {
+        List<Cargo> cargos = new List<Cargo>();
+
+        foreach (Troop troop in group.Units)
+        {
+            Cargo cargo = troop as Cargo;
+            if (cargo != null) cargos.Add(cargo);
+        }
+
+        return cargos;
+    }
+
+
+    // Jet vykládat se má, když jsou všechna Carga plná,
+    // nebo když už není co těžit a něco vezeme.
+    private bool ShouldStartDelivering(List<Cargo> cargos)
+    {
+        if (harvestTarget == null) return AnyCargoHasCorium(cargos);
+
+        foreach (Cargo cargo in cargos)
+        {
+            if (!cargo.IsCargoFull) return false;
+        }
+
+        return true;
+    }
+
+
+    private bool AllCargosFull(List<Cargo> cargos)
+    {
+        foreach (Cargo cargo in cargos)
+        {
+            if (!cargo.IsCargoFull) return false;
+        }
+
+        return true;
+    }
+
+
+    private bool AnyCargoHasCorium(List<Cargo> cargos)
+    {
+        foreach (Cargo cargo in cargos)
+        {
+            if (cargo.HasCargo) return true;
+        }
+
+        return false;
+    }
+
+
+    /// <summary>
+    /// Nastaví stav skupiny, který se ukazuje v UI.
+    /// Boj a útěk mají přednost, ty se tady nepřepisují.
+    /// </summary>
+    private void SetHarvestState(TroopGroupState state)
+    {
+        if (group.State == TroopGroupState.Attacking || group.State == TroopGroupState.Fleeing)
+            return;
+
+        group.State = state;
+    }
+
+
+    // Cargo zastaví a čeká na ostatní.
+    private void StopAndWait(Cargo cargo)
+    {
+        if (cargo.status.Value == Troop.State.idle) return;
+
+        cargo.StopCurrentTask();
+        cargo.status.Value = Troop.State.idle;
+    }
+
+    #endregion
+
+
+    #region Sběr – fáze těžby
+
+    // Fáze těžby: nezaplněná Carga těží, plná čekají.
+    private void UpdateCollecting(List<Cargo> cargos)
+    {
+        bool anyHarvesting = false;
+
+        foreach (Cargo cargo in cargos)
+        {
+            cargo.IsDepositing.Value = false;
+
+            if (cargo.IsCargoFull)
+            {
+                cargo.IsHarvesting.Value = false;
+                StopAndWait(cargo);
+                continue;
+            }
+
+            if (HarvestWithCargo(cargo)) anyHarvesting = true;
+        }
+
+        if (harvestTarget == null)
+            SetHarvestState(TroopGroupState.Idle);
+        else if (anyHarvesting)
+            SetHarvestState(TroopGroupState.Harvesting);
+        else
+            SetHarvestState(TroopGroupState.Moving);
+    }
+
+
+    /// <summary>
+    /// Jedno Cargo těží surovinu v dohledu, nebo jede k cíli skupiny.
+    /// Vrací true, když opravdu těží.
+    /// </summary>
+    private bool HarvestWithCargo(Cargo cargo)
+    {
+        cargo.IsHarvesting.Value = false;
+
+        // Cíl vybírá celá skupina podle skóre (viz ChooseBestResource)
+        ResourceManager resourceManager = group.Owner.ResourceManager;
+
+        // Vyhledání surovin v okolí samotné jednotky.
+        Resource scannedResource = null;
+        float scannedResourceDistance = float.MaxValue;
+        bool targetInSight = false;
+
+        foreach (Resource resource in cargo.Scan<Resource>(TroopScanType.Scrap))
+        {
+            if (resource == null || resource.Depleted || resource.CoriumAmount.Value <= 0)
+                continue;
+
+            if (resource is Scrap)
+            {
+                resourceManager.RegisterScrap(resource as Scrap);
+            }
+
+            if (resource == harvestTarget) targetInSight = true;
+
+            // Cestou se těží jen bezpečné suroviny
+            if (!IsSafeNearbyResource(resource, resourceManager)) continue;
+
+            float distance = (resource.transform.position - cargo.transform.position).sqrMagnitude;
+
+            if (distance < scannedResourceDistance)
+            {
+                scannedResource = resource;
+                scannedResourceDistance = distance;
+            }
+        }
+
+        // Pokud není dostupná žádná surovina, jednotka čeká.
+        if (harvestTarget == null)
+        {
+            StopAndWait(cargo);
+            return false;
+        }
+
+        // Vyhledání koria v okolí jednotky.
+        foreach (Resource resource in cargo.Scan<Resource>(TroopScanType.Coria))
+        {
+            if (resource == null || resource.Depleted || resource.CoriumAmount.Value <= 0)
+                continue;
+
+            if (resource == harvestTarget) targetInSight = true;
+
+            // Cestou se těží jen bezpečné suroviny
+            if (!IsSafeNearbyResource(resource, resourceManager)) continue;
+
+            float distance = (resource.transform.position - cargo.transform.position).sqrMagnitude;
+
+            if (distance < scannedResourceDistance)
+            {
+                scannedResource = resource;
+                scannedResourceDistance = distance;
+            }
+        }
+
+        // Vybraný cíl skupiny má přednost, když ho Cargo vidí.
+        if (targetInSight)
+            scannedResource = harvestTarget;
+
+        // Zahájení sběru
+        if (scannedResource != null)
+        {
+            cargo.IsHarvesting.Value = true;
+            cargo.Harvest(scannedResource);
+            return true;
+        }
+
+        // Přesun k vybrané surovině. Nový rozkaz jen když Cargo stojí nebo jede jinam.
+        bool goingElsewhere =
+            FlatDistance(cargo.AgentDestination, harvestTarget.transform.position) > harvestRetargetDistance;
+
+        if (cargo.status.Value != Troop.State.moving || !cargo.IsMoving || goingElsewhere)
+        {
+            Debug.Log("[TroopAI] pohyb k vybrané surovině");
+            cargo.MoveTo(harvestTarget.transform.position);
+        }
+
+        return false;
+    }
+
+    #endregion
+
+
+    #region Sběr – fáze vykládání
+
+    // Fáze vykládání: Carga s nákladem jedou do stejné budovy, prázdná čekají.
+    private void UpdateDelivering(List<Cargo> cargos, IReadOnlyList<Building> buildings)
+    {
+        // Jedna budova pro celou skupinu, ať jede spolu
+        Building depositTarget = FindDepositTarget(buildings, Center());
+
+        if (depositTarget == null)
+        {
+            foreach (Cargo cargo in cargos)
+            {
+                cargo.IsHarvesting.Value = false;
+                cargo.IsDepositing.Value = false;
+                StopAndWait(cargo);
+            }
+
+            SetHarvestState(TroopGroupState.Idle);
+            return;
+        }
+
+        bool anyDepositing = false;
+
+        foreach (Cargo cargo in cargos)
+        {
+            cargo.IsHarvesting.Value = false;
+
+            if (!cargo.HasCargo)
+            {
+                cargo.IsDepositing.Value = false;
+                StopAndWait(cargo);
+                continue;
+            }
+
+            if (DepositWithCargo(cargo, depositTarget)) anyDepositing = true;
+        }
+
+        if (anyDepositing)
+            SetHarvestState(TroopGroupState.Depositing);
+        else
+            SetHarvestState(TroopGroupState.Returning);
+    }
+
+
+    /// <summary>
+    /// Najde budovu, kam vyložit: nejbližší, která potřebuje corium.
+    /// Když žádná nepotřebuje, nejbližší sklad (Core nebo Storage) s volným místem.
+    /// Může vrátit null.
+    /// </summary>
+    private Building FindDepositTarget(IReadOnlyList<Building> buildings, Vector3 position)
+    {
+        Building depositTarget = null;
+        float depositDistance = float.MaxValue;
+
+        foreach (Building building in buildings)
+        {
+            if (building == null ||
+                building.OwnerClientId != group.OwnerClientId ||
+                building.MissingCorium <= 0)
+                continue;
+
+            float distance = (building.transform.position - position).sqrMagnitude;
+
+            if (distance < depositDistance)
+            {
+                depositTarget = building;
+                depositDistance = distance;
+            }
+        }
+
+        if (depositTarget != null) return depositTarget;
+
+        // Žádná budova corium nepotřebuje – vezeme ho do nejbližšího skladu, kde je místo
+        foreach (Building building in buildings)
+        {
+            if (building == null ||
+                building.OwnerClientId != group.OwnerClientId ||
+                !building.CanStoreCorium() ||
+                building.GetFreeCoriumSpace() <= 0)
+                continue;
+
+            float distance = (building.transform.position - position).sqrMagnitude;
+
+            if (distance < depositDistance)
+            {
+                depositTarget = building;
+                depositDistance = distance;
+            }
+        }
+
+        return depositTarget;
+    }
+
+
+    /// <summary>
+    /// Jedno Cargo vykládá do budovy v dohledu, nebo jede k cílové budově.
+    /// Vrací true, když opravdu vykládá.
+    /// </summary>
+    private bool DepositWithCargo(Cargo cargo, Building depositTarget)
+    {
+        // Zahájení ukládání, když je cílová budova v dosahu jednotky
+        if (IsBuildingInRange(cargo, depositTarget))
+        {
+            cargo.IsDepositing.Value = true;
+            cargo.Deposit(depositTarget);
+            return true;
+        }
+
+        // Přesun k cílové budově. Nový rozkaz jen když Cargo stojí nebo jede jinam.
+        cargo.IsDepositing.Value = false;
+        bool goingElsewhere =
+            FlatDistance(cargo.AgentDestination, depositTarget.transform.position) > harvestRetargetDistance;
+
+        if (cargo.status.Value != Troop.State.moving || !cargo.IsMoving || goingElsewhere)
+            cargo.MoveTo(depositTarget.transform.position);
+
+        return false;
+    }
+
+    #endregion
+
+
+    #region Sběr – nakládání ze skladu
+
+    /// <summary>
+    /// Najde sklad (Core nebo Storage), ze kterého se vyplatí vzít corium na stavbu.
+    /// Vrátí null, když žádná stavba corium nepotřebuje, žádný sklad corium nemá,
+    /// nebo když je surovina k těžbě blíž než sklad.
+    /// </summary>
+    private Building FindPickupStorage(IReadOnlyList<Building> buildings, Vector3 position)
+    {
+        if (!AnyBuildingNeedsCorium(buildings)) return null;
+
+        // Nejbližší sklad, ve kterém je nějaké corium
+        Building nearestStorage = null;
+        float storageDistance = float.MaxValue;
+
+        foreach (Building building in buildings)
+        {
+            if (building == null ||
+                building.OwnerClientId != group.OwnerClientId ||
+                !building.CanStoreCorium() ||
+                building.CoriumInStorage.Value <= 0)
+                continue;
+
+            float distance = FlatDistance(building.transform.position, position);
+
+            if (distance < storageDistance)
+            {
+                nearestStorage = building;
+                storageDistance = distance;
+            }
+        }
+
+        if (nearestStorage == null) return null;
+
+        // Když je surovina blíž, radši se těží
+        if (harvestTarget != null)
+        {
+            float resourceDistance = FlatDistance(harvestTarget.transform.position, position);
+            if (resourceDistance < storageDistance) return null;
+        }
+
+        return nearestStorage;
+    }
+
+
+    // Fáze nakládání: nezaplněná Carga nakládají corium ve skladu, plná čekají.
+    private void UpdatePickingUp(List<Cargo> cargos, Building storage)
+    {
+        bool anyPickingUp = false;
+
+        foreach (Cargo cargo in cargos)
+        {
+            cargo.IsHarvesting.Value = false;
+
+            if (cargo.IsCargoFull)
+            {
+                cargo.IsDepositing.Value = false;
+                StopAndWait(cargo);
+                continue;
+            }
+
+            if (PickUpWithCargo(cargo, storage)) anyPickingUp = true;
+        }
+
+        if (anyPickingUp)
+            SetHarvestState(TroopGroupState.Depositing);
+        else
+            SetHarvestState(TroopGroupState.Moving);
+    }
+
+
+    /// <summary>
+    /// Jedno Cargo nakládá corium ve skladu, nebo ke skladu jede.
+    /// Vrací true, když opravdu nakládá.
+    /// </summary>
+    private bool PickUpWithCargo(Cargo cargo, Building storage)
+    {
+        if (IsBuildingInRange(cargo, storage))
+        {
+            cargo.IsDepositing.Value = true;
+            cargo.Withdraw(storage);
+            return true;
+        }
+
+        // Přesun ke skladu. Nový rozkaz jen když Cargo stojí nebo jede jinam.
+        cargo.IsDepositing.Value = false;
+        bool goingElsewhere =
+            FlatDistance(cargo.AgentDestination, storage.transform.position) > harvestRetargetDistance;
+
+        if (cargo.status.Value != Troop.State.moving || !cargo.IsMoving || goingElsewhere)
+            cargo.MoveTo(storage.transform.position);
+
+        return false;
+    }
+
+
+    /// <summary>
+    /// Vrátí true, když jednotka budovu vidí ve svém dosahu (může s ní předávat corium).
+    /// </summary>
+    private bool IsBuildingInRange(Cargo cargo, Building target)
+    {
+        foreach (Building building in cargo.Scan<Building>(TroopScanType.Building))
+        {
+            if (building == target) return true;
+        }
+
+        return false;
+    }
+
+    #endregion
+
+
+    #region Sběr – plný sklad
+
+    /// <summary>
+    /// Vrátí true, když má hráč plné všechny sklady coria (Core i Storage).
+    /// </summary>
+    private bool IsPlayerStorageFull()
+    {
+        PlayerResources playerResources = group.Owner.GetComponent<PlayerResources>();
+        if (playerResources == null) return false;
+
+        return playerResources.Corium.Value >= playerResources.MaxCorium.Value;
+    }
+
+    /// <summary>
+    /// Vrátí true, když nějaká naše rozestavěná budova ještě potřebuje corium.
+    /// </summary>
+    private bool AnyBuildingNeedsCorium(IReadOnlyList<Building> buildings)
+    {
+        foreach (Building building in buildings)
+        {
+            if (building == null) continue;
+            if (building.OwnerClientId != group.OwnerClientId) continue;
+
+            if (building.MissingCorium > 0)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Cargo zastaví a čeká. Úkol sběru mu zůstává, takže až se sklad uvolní
+    /// (nebo se začne stavět budova), samo pokračuje.
+    /// </summary>
+    private void WaitWithFullStorage(Cargo cargo)
+    {
+        cargo.IsHarvesting.Value = false;
+        cargo.IsDepositing.Value = false;
+
+        if (cargo.status.Value == Troop.State.idle) return;
+
+        Debug.Log($"[TroopAI] Sklad je plný, {cargo.name} čeká");
+        cargo.StopCurrentTask();
+        cargo.status.Value = Troop.State.idle;
+    }
 
     // Vyhledá nejbližší dostupnou surovinu podle zadané pozice.
     private Resource FindNearestResource(Vector3 from)

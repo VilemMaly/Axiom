@@ -106,8 +106,17 @@ public class BuildingSpawner : NetworkBehaviour
             return;
 
         time -= 1f;
+        if (resources == null)
+            return;
+
+        // Továrna si vezme jen tolik, kolik hráč zrovna má. Jinak by se po
+        // upgradu rychlosti (např. 100 Coria/s) výroba úplně zastavila,
+        // když by hráč měl méně Coria než coriumPerSecond.
         int amountToSpend = Mathf.Min(coriumPerSecond, troopCost);
-        if (resources == null || !resources.TrySpend(amountToSpend, 0))
+        if (amountToSpend > resources.Corium.Value)
+            amountToSpend = resources.Corium.Value;
+
+        if (amountToSpend <= 0 || !resources.TrySpend(amountToSpend, 0, transform.position))
             return;
 
         troopCost -= amountToSpend;
@@ -152,6 +161,7 @@ public class BuildingSpawner : NetworkBehaviour
         troopCost = troop.Cost;
         troopCostMax = troop.Cost;
         time = 0f;
+        Debug.Log($"[BuildingSpawner] {currentBuilding.Type} začíná vyrábět {troop.Type} (cena {troop.Cost}) rychlostí {coriumPerSecond} Coria/s.", this);
         UpdateLoadingStatus();
         PlayStartEffectsClientRpc();
     }

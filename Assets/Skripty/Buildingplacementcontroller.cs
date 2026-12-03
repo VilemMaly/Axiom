@@ -140,6 +140,23 @@ public class BuildingPlacementController : NetworkBehaviour
     }
 
     /// <summary>
+    /// Najde prefab budovy daného typu (pro inspektor při hoveru nad tlačítkem).
+    /// Vrátí null, když takový prefab v seznamu není.
+    /// </summary>
+    public Building GetBuildingPrefab(Building.BuildingType type)
+    {
+        foreach (GameObject prefab in buildablePrefabs)
+        {
+            if (prefab == null) continue;
+
+            Building building = prefab.GetComponent<Building>();
+            if (building != null && building.Type == type)
+                return building;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Zavolej z UI (např. kliknutí na ikonu budovy), aby se spustilo umisťování.
     /// </summary>
     public void BeginPlacement(int prefabIndex)
@@ -159,6 +176,18 @@ public class BuildingPlacementController : NetworkBehaviour
         _ghostInstance = Instantiate(buildablePrefabs[prefabIndex]);
         PrepareGhostVisual(_ghostInstance);
         CloseUI?.Invoke();
+
+        // Panel budov by při stavění překážel – zavřeme ho, po stavění se zase otevře.
+        if (mainUI != null) mainUI.CloseBuildingPanel();
+    }
+
+    /// <summary>
+    /// Ukončí stavění (postaveno nebo zrušeno) a znovu otevře panel budov.
+    /// </summary>
+    private void FinishPlacement()
+    {
+        CancelPlacement();
+        if (mainUI != null) mainUI.OpenBuildingPanel();
     }
 
     /// <summary>
@@ -339,7 +368,7 @@ public class BuildingPlacementController : NetworkBehaviour
 
             if (_wallLinePieceCount < 1) return;
             PlaceWallLine();
-            CancelPlacement();
+            FinishPlacement();
             return;
         }
 
@@ -354,12 +383,14 @@ public class BuildingPlacementController : NetworkBehaviour
         // tenhle skript se stará jen o ghost, vizuál a výběr pozice.
         int rotationDegrees = Mathf.RoundToInt(_ghostRotationY);
         buildScript.RequestBuildServerRpc(_selectedPrefabIndex, _currentPlacementPosition, rotationDegrees);
-        CancelPlacement();
+        FinishPlacement();
     }
 
     private void OnCancelPerformed(InputAction.CallbackContext ctx)
     {
-        CancelPlacement();
+        // Pravé tlačítko slouží i k ovládání jednotek – panel otevíráme jen když se opravdu stavělo.
+        if (!_isPlacing) return;
+        FinishPlacement();
     }
 
     // Vrátí zámky ze zdi nebo brány.

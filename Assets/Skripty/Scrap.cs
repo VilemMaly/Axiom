@@ -5,6 +5,12 @@ public class Scrap : Resource
 {   
     public GameObject visual;
     public ResourceManager resourceManager;
+
+    public override ResourceType Type
+    {
+        get { return ResourceType.Scrap; }
+    }
+
     public override void DepleteResource(Troop harvester, int amount)
     {
         if (!IsServer || Depleted || amount <= 0 || harvester is not Cargo cargo)
@@ -35,6 +41,7 @@ public class Scrap : Resource
         if(!IsServer)
             return;
         CoriumAmount.Value = coriumAmount;
+        MaxCoriumAmount.Value = coriumAmount;
     }
     public override void OnNetworkSpawn()
     {

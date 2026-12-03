@@ -35,6 +35,7 @@ public class Selector : NetworkBehaviour
     private Troop selectedTroop;
     private Building hoveredBuilding;
     private Troop hoveredTroop;
+    private Resource hoveredResource;
     private float inspectorHoverUpdateTimer;
 
     public Building SelectedBuilding => selectedBuilding;
@@ -391,31 +392,41 @@ private void Update()
 
 private void UpdateInspectorHover()
 {
-    // Kliknutá budova má přednost před hoverem až do dalšího kliknutí.
-    if (selectedBuilding != null || boxState != TroopBoxState.None || IsPointerOverUI())
+    // Myš je nad tlačítkem nebo slotem v UI – inspektor teď patří jemu
+    if (inspector != null && inspector.IsUiHover())
+    {
+        hoveredBuilding = null;
+        hoveredTroop = null;
+        hoveredResource = null;
         return;
+    }
 
+    // Inspektor je otevřený jen tehdy, když je kurzor nad budovou, jednotkou nebo surovinou
     Building building = null;
     Troop troop = null;
-    if (Physics.Raycast(GetMouseRay(), out RaycastHit hit, maxRaycastDistance, buildingLayer | troopLayer))
+    Resource resource = null;
+    bool canHover = boxState == TroopBoxState.None && !IsPointerOverUI();
+    if (canHover && Physics.Raycast(GetMouseRay(), out RaycastHit hit, maxRaycastDistance, buildingLayer | troopLayer | resourceLayer))
     {
         building = hit.collider.GetComponentInParent<Building>();
         if (building == null)
             troop = hit.collider.GetComponentInParent<Troop>();
+        if (building == null && troop == null)
+            resource = hit.collider.GetComponentInParent<Resource>();
     }
 
-    if (building == hoveredBuilding && troop == hoveredTroop)
+    // Nepřátelské objekty schované v mlze války se nezobrazují
+    if (building != null && !building.IsOwner && !building.isVisible.Value)
+        building = null;
+    if (troop != null && !troop.IsOwner && !troop.isVisible.Value)
+        troop = null;
+
+    if (building == hoveredBuilding && troop == hoveredTroop && resource == hoveredResource)
         return;
-    if(building == null || troop == null)
-        {
-            return;
-        }
-    if (!building.isVisible.Value || !troop.isVisible.Value)
-        {
-            return;
-        }
+
     hoveredBuilding = building;
     hoveredTroop = troop;
+    hoveredResource = resource;
     if (inspector == null)
         return;
 
@@ -423,6 +434,8 @@ private void UpdateInspectorHover()
         inspector.ShowInspector(building);
     else if (troop != null)
         inspector.ShowInspector(troop);
+    else if (resource != null)
+        inspector.ShowInspector(resource);
     else
         inspector.ClearInspector();
 }
@@ -484,6 +497,7 @@ private bool TryGetGroundPoint(out Vector3 point)
         selectedTroop = null;
         hoveredBuilding = null;
         hoveredTroop = null;
+        hoveredResource = null;
         if (inspector != null)
             inspector.ClearInspector();
     }

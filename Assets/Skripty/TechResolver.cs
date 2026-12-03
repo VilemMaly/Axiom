@@ -81,7 +81,7 @@ public class TechResolver : NetworkBehaviour
 
             case UpgradeStatType.DepositSpeed:
                 troop.DepositCoriumPerSecond = upgrade.ValueType == UpgradeValueType.Flat
-                    ? troop.DepositCoriumPerSecond + (int)value
+                    ? troop.DepositCoriumPerSecond + Mathf.RoundToInt(value)
                     : Mathf.RoundToInt(troop.DepositCoriumPerSecond * (1f + value));
                 break;
 
@@ -91,9 +91,9 @@ public class TechResolver : NetworkBehaviour
                     : Mathf.RoundToInt(troop.RepairCoriumPerSecond * (1f + value));
                 break;
 
-            case UpgradeStatType.MiningSpeed:
+            case UpgradeStatType.HarvestSpeed:
                 troop.HarvestCoriumPerSecond = upgrade.ValueType == UpgradeValueType.Flat
-                    ? troop.HarvestCoriumPerSecond + (int)value
+                    ? troop.HarvestCoriumPerSecond + Mathf.RoundToInt(value)
                     : Mathf.RoundToInt(troop.HarvestCoriumPerSecond * (1f + value));
                 break;
 
@@ -102,6 +102,31 @@ public class TechResolver : NetworkBehaviour
                     ? troop.MaxCargo + (int)value
                     : Mathf.RoundToInt(troop.MaxCargo * (1f + value));
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Po dokončení výzkumu dá upgrade i jednotkám, které už hráč má
+    /// (např. rychlejší těžba Carga). Nové jednotky ho dostanou v AddBoost při spawnu.
+    /// </summary>
+    public void ApplyUpgradeToExistingTroops(UpgradeDefinition upgrade)
+    {
+        if (!IsServer || upgrade == null) return;
+
+        TroopInteractor interactor = GetComponent<TroopInteractor>();
+        if (interactor == null) return;
+
+        foreach (TroopGroup group in interactor.MyGroups)
+        {
+            if (group == null) continue;
+
+            foreach (Troop troop in group.Units)
+            {
+                if (troop == null || !troop.IsSpawned || troop.Type != upgrade.TroopType)
+                    continue;
+
+                HandleTroopUpgrade(troop, upgrade);
+            }
         }
     }
 
@@ -120,6 +145,10 @@ public class TechResolver : NetworkBehaviour
                 if (upgrade == null ||
                     upgrade.TargetType != UpgradeTargetType.Building ||
                     upgrade.BuildingType != building.Type)
+                    continue;
+
+                // Rychlost výroby se nedává při spawnu, ale až po dostavění (ApplyProductionSpeed).
+                if (upgrade.StatType == UpgradeStatType.ProductionSpeed)
                     continue;
 
                 Debug.Log($"Aplikuji {GetUpgradeName(upgrade)}", building);
@@ -171,6 +200,86 @@ public class TechResolver : NetworkBehaviour
                     ? building.SightRange + value
                     : building.SightRange * (1f + value);
                 break;
+
+            // ProductionSpeed tu záměrně není – řeší se po dostavění v ApplyProductionSpeed.
+        }
+    }
+
+    /// <summary>
+    /// Zvýší rychlost výroby (Corium za sekundu) u továrny s BuildingSpawnerem.
+    /// </summary>
+    private void UpgradeProductionSpeed(Building building, UpgradeDefinition upgrade, float value)
+    {
+        BuildingSpawner spawner = building.GetComponent<BuildingSpawner>();
+        if (spawner == null)
+        {
+            Debug.LogWarning($"[TechResolver] Budova {building.name} nemá BuildingSpawner, rychlost výroby nejde zvýšit.", building);
+            return;
+        }
+
+        if (upgrade.ValueType == UpgradeValueType.Flat)
+            spawner.coriumPerSecond = spawner.coriumPerSecond + Mathf.RoundToInt(value);
+        else
+            spawner.coriumPerSecond = Mathf.RoundToInt(spawner.coriumPerSecond * (1f + value));
+
+        Debug.Log($"[TechResolver] {building.name} teď vyrábí rychlostí {spawner.coriumPerSecond} Coria/s.", building);
+    }
+
+    /// <summary>
+    /// Volá budova po dostavění. Projde vyzkoumané výzkumy hráče a z jejich
+    /// upgradů použije ty, které zvyšují rychlost výroby právě tohoto typu budovy.
+    /// </summary>
+    public void ApplyProductionSpeed(Building building)
+    {
+        if (!IsServer || building == null || research == null) return;
+
+        foreach (ResearchDefinition researchDefinition in research.unlockedResearches)
+        {
+            if (researchDefinition == null || researchDefinition.Upgrades == null)
+                continue;
+
+            foreach (UpgradeDefinition upgrade in researchDefinition.Upgrades)
+            {
+                if (upgrade == null ||
+                    upgrade.TargetType != UpgradeTargetType.Building ||
+                    upgrade.StatType != UpgradeStatType.ProductionSpeed ||
+                    upgrade.BuildingType != building.Type)
+                    continue;
+
+                float value = upgrade.Value;
+                if (upgrade.ValueType == UpgradeValueType.Percentage)
+                    value /= 100f;
+
+                UpgradeProductionSpeed(building, upgrade, value);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Po dokončení výzkumu zrychlí výrobu u už dostavěných budov hráče.
+    /// Rozestavěné budovy ho dostanou samy po dostavění (ApplyProductionSpeed).
+    /// </summary>
+    public void ApplyProductionSpeedToExistingBuildings(UpgradeDefinition upgrade)
+    {
+        if (!IsServer || upgrade == null) return;
+
+        BuildingInteractor interactor = GetComponent<BuildingInteractor>();
+        if (interactor == null) return;
+
+        foreach (Building building in interactor.MyBuildings)
+        {
+            if (building == null || building.Type != upgrade.BuildingType)
+                continue;
+
+            // Rozestavěná budova si upgrade vezme sama, až se dostaví.
+            if (!building.IsConstructionComplete.Value)
+                continue;
+
+            float value = upgrade.Value;
+            if (upgrade.ValueType == UpgradeValueType.Percentage)
+                value /= 100f;
+
+            UpgradeProductionSpeed(building, upgrade, value);
         }
     }
 
