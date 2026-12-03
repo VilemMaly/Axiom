@@ -915,7 +915,8 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         {
             if (walking)
             {
-                if (!walkAudioSource.isPlaying)
+                // V mlze války je model skrytý a AudioSource vypnutý – pak nehrát
+                if (walkAudioSource.isActiveAndEnabled && !walkAudioSource.isPlaying)
                     walkAudioSource.Play();
             }
             else

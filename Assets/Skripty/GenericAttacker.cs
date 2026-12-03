@@ -220,6 +220,12 @@ public class GenericAttacker : NetworkBehaviour
     {
         if (!IsServer || sourceTroop == null || !SourceIsAlive() || !IsValidTarget(target, false))
             return false;
+        // TroopAI posílá stejný cíl opakovaně při každém přemýšlení.
+        // Kdybychom pokaždé vynulovali nextFireTime, jednotka by střílela
+        // tak často, jak AI přemýšlí, a ne podle AttackSpeed.
+        if (commandedTarget == target && lockedTarget == target)
+            return true;
+
         Debug.Log($"[GenericAttacker] nastavuju cíl na {target}");
         commandedTarget = target;
         SetTarget(target);

@@ -125,6 +125,11 @@ public class GameSpawner : NetworkBehaviour
         if (gameEnding || networkManager == null || !networkManager.IsListening)
             return;
 
+        // Při vypínání (např. konec Play módu) je IsListening ještě true,
+        // ale SceneManager už scénu načíst neumí
+        if (networkManager.ShutdownInProgress)
+            return;
+
         // Scénu může přes Netcode načíst pouze server.
         if (!networkManager.IsServer)
             return;

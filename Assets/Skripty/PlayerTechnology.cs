@@ -552,12 +552,13 @@ public class PlayerTechnology : NetworkBehaviour
             unlockedResearches.Add(research);
         Debug.Log("Výzkum přidán na klientu");
 
-        foreach(TroopType type in System.Enum.GetValues(typeof(TroopType)))
+        // Odemykáme přímo podle dokončeného výzkumu. CheckTroopResearched
+        // na klientovi vždy vrací false (kontroluje IsServer), proto se dřív
+        // jednotky odemkly jen u hosta.
+        if (research != null && TroopUI != null)
         {
-            if(CheckTroopResearched(type))
-            {
+            foreach (TroopType type in research.UnlockedTroops)
                 TroopUI.UnlockTroop(type);
-            }
         }
 
         if (buildingMenuUI == null)

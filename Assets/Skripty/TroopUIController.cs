@@ -565,6 +565,14 @@ public class TroopUIController : MonoBehaviour
         }
         if (refillToggle != null)
             refillToggle.onValueChanged.RemoveListener(OnRefillToggleChanged);
+
+        // Ovládání žije dál v InputManageru – bez odhlášení by volalo zničený objekt
+        if (controls != null)
+        {
+            controls.UI.Point.performed -= OnPointMoved;
+            controls.UI.Click.performed -= OnClickPressed;
+            controls.UI.Click.canceled -= OnClickReleased;
+        }
     }
 
     // Update is called once per frame
@@ -578,10 +586,21 @@ public class TroopUIController : MonoBehaviour
         if (InputManager.StaticClass != null && InputManager.StaticClass.Controls != null)
         {
             controls = InputManager.StaticClass.Controls;
-            controls.UI.Point.performed += ctx => MouseMoved(ctx.ReadValue<Vector2>());
-            controls.UI.Click.performed += ctx => MouseCursorPressed();
+            // Pojmenované metody (ne lambdy), aby šly v OnDestroy zase odebrat
+            controls.UI.Point.performed += OnPointMoved;
+            controls.UI.Click.performed += OnClickPressed;
             controls.UI.Click.canceled += OnClickReleased;
         }
+    }
+
+    private void OnPointMoved(UnityEngine.InputSystem.InputAction.CallbackContext ctx)
+    {
+        MouseMoved(ctx.ReadValue<Vector2>());
+    }
+
+    private void OnClickPressed(UnityEngine.InputSystem.InputAction.CallbackContext ctx)
+    {
+        MouseCursorPressed();
     }
 
     private void OnClickReleased(UnityEngine.InputSystem.InputAction.CallbackContext ctx)
