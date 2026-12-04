@@ -57,6 +57,8 @@ public class TroopSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
         if (troop == null) return;
 
         inspector.ShowTroopFromUi(troop);
+        // Kamera najede na jednotku (řeší TroopUIController)
+        troopUI.SetHoveredSlotTroop(troop);
         hovered = true;
     }
 
@@ -77,5 +79,6 @@ public class TroopSlot : MonoBehaviour, IPointerEnterHandler, IPointerExitHandle
 
         hovered = false;
         if (inspector != null) inspector.EndUiHover();
+        if (troopUI != null) troopUI.SetHoveredSlotTroop(null);
     }
 }

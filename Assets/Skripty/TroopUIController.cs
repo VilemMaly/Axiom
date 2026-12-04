@@ -71,6 +71,19 @@ public class TroopUIController : MonoBehaviour
     private TroopGroupState shownState;
     private bool statusShown;
 
+    [Header("Sledování skupiny (kamera + Unit Selection)")]
+    [Tooltip("Velikost kroužku Unit Selection ve středu vybrané skupiny.")]
+    [SerializeField] private float groupSelectionScale = 3f;
+    [Tooltip("Do jaké vzdálenosti se jednotky počítají jako 'pohromadě' při hledání středu skupiny.")]
+    [SerializeField] private float groupCrowdRadius = 8f;
+    [Tooltip("Inspektor hráče – ovládá kroužek Unit Selection. Když chybí, najde se na hráči.")]
+    [SerializeField] private Inspector inspector;
+    [Tooltip("Kamera hráče. Když chybí, najde se na hráči.")]
+    [SerializeField] private CameraController cameraController;
+
+    // Jednotka ve slotu, nad kterým je právě myš (nebo null)
+    private Troop hoveredSlotTroop;
+
     private Vector2 mousePosition;
 
     private TroopType currentTroopType;
@@ -89,6 +102,10 @@ public class TroopUIController : MonoBehaviour
     // Hlídka potřebuje dvě kliknutí – první bod si pamatujeme, dokud nepřijde druhý
     private bool patrolHasStart;
     private Vector3 patrolStartPoint;
+
+    // Sběr taky potřebuje dvě kliknutí – první je bod těžby, druhý bod vykládání
+    private bool harvestHasFirstPoint;
+    private Vector3 harvestFirstPoint;
 
     private void Awake()
     {
@@ -347,6 +364,13 @@ public class TroopUIController : MonoBehaviour
             return;
         }
 
+        // Sběr má taky vlastní zpracování (dvě kliknutí)
+        if (pendingGroundOrder == GroundOrder.Harvest)
+        {
+            HandleHarvestClick();
+            return;
+        }
+
         if (pendingGroundOrder != GroundOrder.None)
         {
             CompleteGroundOrder();
@@ -382,8 +406,16 @@ public class TroopUIController : MonoBehaviour
     /// <summary>Začne výběr cílového bodu pro rozkaz útočit.</summary>
     public void Attack() => BeginGroundOrder(GroundOrder.Attack, attackHoverSprite);
 
-    /// <summary>Začne výběr cílového bodu pro rozkaz těžit.</summary>
-    public void Harvest() => BeginGroundOrder(GroundOrder.Harvest, harvestHoverSprite);
+    /// <summary>
+    /// Začne zadávání sběru. Hráč pak klikne dvakrát do mapy:
+    /// první klik je bod těžby (u něj se hledají suroviny),
+    /// druhý bod vykládání (u něj se hledají budovy na vyložení).
+    /// </summary>
+    public void Harvest()
+    {
+        harvestHasFirstPoint = false;
+        BeginGroundOrder(GroundOrder.Harvest, harvestHoverSprite);
+    }
 
     /// <summary>
     /// Začne zadávání hlídky. Hráč pak klikne dvakrát do mapy:
@@ -393,6 +425,21 @@ public class TroopUIController : MonoBehaviour
     {
         patrolHasStart = false;
         BeginGroundOrder(GroundOrder.Patrol, patrolHoverSprite);
+    }
+
+    /// <summary>
+    /// Zapne vybrané skupině průzkum. Nepotřebuje bod na mapě –
+    /// skupina sama obchází krystaly, kde dlouho nebyla.
+    /// </summary>
+    public void Scout()
+    {
+        if (selectedTroopGroup == null)
+        {
+            Debug.LogWarning("[TroopUIController] Nelze zadat průzkum: není vybraná skupina.", this);
+            return;
+        }
+
+        selectedTroopGroup.SetTask(TroopGroupTask.Scout);
     }
 
     // Zpracuje jedno kliknutí při zadávání hlídky.
@@ -426,6 +473,41 @@ public class TroopUIController : MonoBehaviour
 
         if (selectedTroopGroup != null)
             selectedTroopGroup.SetPatrol(patrolStartPoint, point);
+
+        mainUI.ToggleTroop();
+    }
+
+    // Zpracuje jedno kliknutí při zadávání sběru.
+    private void HandleHarvestClick()
+    {
+        Vector3 point;
+        if (!TryGetGroundPoint(out point))
+        {
+            // Klik na UI nebo mimo zem – zadávání sběru zrušíme
+            Debug.Log("[TroopUIController] Zadávání sběru zrušeno");
+            pendingGroundOrder = GroundOrder.None;
+            harvestHasFirstPoint = false;
+            HideHoverImage();
+            mainUI.ToggleTroop();
+            return;
+        }
+
+        // První klik – zapamatujeme bod těžby a čekáme na bod vykládání
+        if (!harvestHasFirstPoint)
+        {
+            harvestFirstPoint = point;
+            harvestHasFirstPoint = true;
+            Debug.Log($"[TroopUIController] Bod těžby: {point}, čekám na bod vykládání");
+            return;
+        }
+
+        // Druhý klik – máme oba body, pošleme rozkaz
+        pendingGroundOrder = GroundOrder.None;
+        harvestHasFirstPoint = false;
+        HideHoverImage();
+
+        if (selectedTroopGroup != null)
+            selectedTroopGroup.SetHarvestPoints(harvestFirstPoint, point);
 
         mainUI.ToggleTroop();
     }
@@ -504,9 +586,6 @@ public class TroopUIController : MonoBehaviour
                 break;
             case GroundOrder.Attack:
                 group.SetTask(TroopGroupTask.Attack, hit.point);
-                break;
-            case GroundOrder.Harvest:
-                group.SetTask(TroopGroupTask.Harvest, hit.point);
                 break;
         }
         mainUI.ToggleTroop();
@@ -622,6 +701,52 @@ public class TroopUIController : MonoBehaviour
     void Update()
     {
         UpdateStatusText();
+        UpdateGroupFollow();
+    }
+
+    /// <summary>
+    /// Volá TroopSlot, když na slot s jednotkou najede myš (troop) nebo z něj odjede (null).
+    /// </summary>
+    public void SetHoveredSlotTroop(Troop troop)
+    {
+        hoveredSlotTroop = troop;
+    }
+
+    /// <summary>
+    /// Když je otevřený panel jednotek, kamera i kroužek sledují vybranou skupinu.
+    /// Když je myš nad slotem s jednotkou, kamera jede za tou jednotkou.
+    /// </summary>
+    private void UpdateGroupFollow()
+    {
+        // Kopie hráče ostatních klientů – kameru ovládá jen vlastník
+        if (mainUI == null || !mainUI.IsOwner) return;
+        if (inspector == null) inspector = GetComponent<Inspector>();
+        if (cameraController == null) cameraController = GetComponent<CameraController>();
+        if (inspector == null || cameraController == null) return;
+
+        bool panelOpen = mainUI.TroopOn;
+
+        // Myš je nad slotem s jednotkou – kroužek pod ni dá Inspector sám (ShowTroopFromUi),
+        // tady jen posuneme kameru
+        if (panelOpen && hoveredSlotTroop != null)
+        {
+            inspector.HideGroupSelection();
+            cameraController.SledujBod(hoveredSlotTroop.transform.position);
+            return;
+        }
+
+        // Skupina má jednotky – kroužek a kamera jdou do středu největšího shluku
+        if (panelOpen && selectedTroopGroup != null && selectedTroopGroup.HasUnits())
+        {
+            Vector3 center = selectedTroopGroup.GetCrowdCenter(groupCrowdRadius);
+            inspector.ShowGroupSelection(center, groupSelectionScale);
+            cameraController.SledujBod(center);
+            return;
+        }
+
+        // Panel je zavřený nebo skupina nemá jednotky – kamera je volná
+        inspector.HideGroupSelection();
+        cameraController.PrestanSledovat();
     }
 
     // Ukáže stav vybrané skupiny. Stav se mění v AI na serveru, proto ho hlídáme každý snímek.

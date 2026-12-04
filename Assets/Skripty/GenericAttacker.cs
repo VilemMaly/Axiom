@@ -45,6 +45,14 @@ public class GenericAttacker : NetworkBehaviour
     [Tooltip("Jak daleko musí cíl odejít od místa, kam jednotka jde, aby za ním dostala nový rozkaz k pohybu.")]
     [SerializeField, Min(0.5f)] private float chaseRepathDistance = 2f;
 
+    [Header("Animace výstřelu")]
+    [Tooltip("Název stavu útočné animace v Animatoru (např. PhotonFire). Při každém výstřelu serveru se animace přetočí na místo, kde zbraň vystřelí, aby výstřel, částice a animace seděly. Prázdné = animaci nepřetáčet.")]
+    [SerializeField] private string fireStateName = "";
+    [Tooltip("Kde v útočné animaci (0 = začátek, 1 = konec) vystřelí firePoint.")]
+    [SerializeField, Range(0f, 1f)] private float firePointAnimationTime = 0f;
+    [Tooltip("Kde v útočné animaci (0 = začátek, 1 = konec) vystřelí alternateFirePoint (druhá ruka/hlaveň).")]
+    [SerializeField, Range(0f, 1f)] private float alternateFirePointAnimationTime = 0.5f;
+
     // Synchronizovaný stav útoku – nastavuje ho jen server, čtou ho všichni.
     // Podle něj se nastavují animace na hostovi i na klientech stejně.
     // netTarget = na koho míříme (otáčení věže, směr výstřelu)
@@ -64,6 +72,14 @@ public class GenericAttacker : NetworkBehaviour
     private float nextFireTime;
     private bool useAlternateFirePoint;
     private IDamageable commandedTarget;
+
+    // Jen server: co naposledy nahlásil vlastník jednotky – vidí cíl u sebe (model není skrytý v mlze)?
+    private ulong ownerSeesTargetId;
+    private bool ownerSeesTarget;
+
+    // Jen vlastník: co jsme naposledy poslali serveru (posílá se jen při změně)
+    private ulong lastReportedTargetId;
+    private bool lastReportedVisible;
 
     public IDamageable CurrentTarget => lockedTarget;
     public Transform FirePoint => firePoint;
@@ -144,9 +160,16 @@ public class GenericAttacker : NetworkBehaviour
 
     private void Update()
     {
+        if (!IsSpawned)
+            return;
+
+        // Viditelnost (mlhu války) zná jen klient, proto ji vlastník jednotky hlásí serveru
+        if (IsOwner && sourceTroop != null)
+            ReportTargetVisibility();
+
         // Cíle hledá jen server. Klienti jen přebírají netTarget a netFiring,
         // jinak si každý počítal vlastní cíl a animace se rozcházely.
-        if (!IsSpawned || !IsServer)
+        if (!IsServer)
             return;
 
         if (!SourceIsAlive())
@@ -174,8 +197,19 @@ public class GenericAttacker : NetworkBehaviour
         if (!IsValidTarget(lockedTarget))
             return;
 
+        // Střílet jen když se opravdu střílí (netFiring) – podle toho běží i animace.
+        // Dřív jednotka ubírala HP i když ještě šla a animace střelby neběžela.
+        if (!netFiring.Value)
+            return;
+
         float fireSpeed = GetCooldown();
-        nextFireTime = Time.time + fireSpeed;
+
+        // Přičítat k plánovanému času, ne k Time.time. Jinak se každý výstřel
+        // opozdí o kousek snímku, zpoždění se sčítá a střelba ujede animaci.
+        nextFireTime = nextFireTime + fireSpeed;
+        // Když je časovač hodně pozadu (např. nový cíl), nedohánět to dávkou výstřelů
+        if (nextFireTime < Time.time)
+            nextFireTime = Time.time + fireSpeed;
         if(sourceTroop != null)
         {
             Debug.Log($"[Generic Attacker] fireAt {lockedTarget} from {sourceTroop.Type}");
@@ -229,7 +263,8 @@ public class GenericAttacker : NetworkBehaviour
         Debug.Log($"[GenericAttacker] nastavuju cíl na {target}");
         commandedTarget = target;
         SetTarget(target);
-        nextFireTime = Time.time;
+        // nextFireTime se tu NEnuluje. Dřív jednotka po zničení cíle hned
+        // vystřelila na další a přeskočila tak AttackSpeed i animaci.
         return true;
     }
 
@@ -480,6 +515,11 @@ public class GenericAttacker : NetworkBehaviour
             float distance = Vector3.Distance(targetComponent.transform.position, transform.position);
             if (distance <= range)
                 firing = true;
+
+            // Jednotka střílí jen na cíl, který hráč u sebe vidí – stejně jako se podle toho
+            // zastavuje (UpdateTroopTargetMovement). Jinak k cíli ještě jde a nestřílí.
+            if (sourceTroop != null && !OwnerSeesTarget(lockedTarget))
+                firing = false;
         }
 
         // Měnit jen při změně – NetworkVariable posílá update jen když se hodnota liší
@@ -555,12 +595,18 @@ public class GenericAttacker : NetworkBehaviour
 
         Vector3 targetPosition = targetComponent.transform.position;
 
-        // Cíl je v dosahu – jednotka střílí, nikam jít nemusí
-        if (Vector3.Distance(transform.position, targetPosition) <= GetRange())
+        // Cíl je v dosahu a hráč ho u sebe vidí – jednotka zastaví a střílí.
+        // Dřív tu byl jen return, takže jednotka dál šla po staré cestě až k cíli.
+        // Když je cíl v dosahu, ale hráč ho v mlze nevidí, jednotka jde dál k němu.
+        bool inRange = Vector3.Distance(transform.position, targetPosition) <= GetRange();
+        if (inRange && OwnerSeesTarget(target))
+        {
+            sourceTroop.StopMoving();
             return;
+        }
 
         // Jednotka už jde tam, kde cíl je – není potřeba měnit cestu
-        if (FlatDistance(sourceTroop.AgentDestination, targetPosition) <= chaseRepathDistance)
+        if (sourceTroop.HasMovePath() && FlatDistance(sourceTroop.AgentDestination, targetPosition) <= chaseRepathDistance)
             return;
 
         // Cíl odešel (třeba i mimo dohled všech jednotek) – jdeme za ním.
@@ -581,6 +627,66 @@ public class GenericAttacker : NetworkBehaviour
         SetTroopMovementPaused(inRange);
         if (hasValidTarget && !inRange && IsServer)
             sourceTroop.MoveTo(targetComponent.transform.position);*/
+    }
+
+    /// <summary>
+    /// Jen vlastník jednotky: zjistí, jestli u sebe vidí model cíle, a při změně to pošle serveru.
+    /// </summary>
+    private void ReportTargetVisibility()
+    {
+        ulong targetId = 0;
+        bool visible = false;
+
+        NetworkBehaviour targetBehaviour = lockedTarget as NetworkBehaviour;
+        if (targetBehaviour != null && targetBehaviour.IsSpawned)
+        {
+            targetId = targetBehaviour.NetworkObjectId;
+            visible = IsTargetModelVisibleLocally(lockedTarget);
+        }
+
+        // Posílat jen při změně, ne každý snímek
+        if (targetId == lastReportedTargetId && visible == lastReportedVisible)
+            return;
+
+        lastReportedTargetId = targetId;
+        lastReportedVisible = visible;
+        ReportTargetVisibilityServerRpc(targetId, visible);
+    }
+
+    /// <summary>
+    /// Je model cíle na tomto počítači vidět? (Skrytý v mlze války = není.)
+    /// </summary>
+    private bool IsTargetModelVisibleLocally(IDamageable target)
+    {
+        Troop targetTroop = target as Troop;
+        if (targetTroop != null)
+            return targetTroop.IsModelVisibleLocally();
+
+        Building targetBuilding = target as Building;
+        if (targetBuilding != null)
+            return targetBuilding.IsModelVisibleLocally();
+
+        return false;
+    }
+
+    [ServerRpc]
+    private void ReportTargetVisibilityServerRpc(ulong targetId, bool visible)
+    {
+        ownerSeesTargetId = targetId;
+        ownerSeesTarget = visible;
+    }
+
+    /// <summary>
+    /// Jen server: nahlásil vlastník jednotky, že právě tento cíl u sebe vidí?
+    /// Kontroluje se i id, aby neplatila stará zpráva pro předchozí cíl.
+    /// </summary>
+    private bool OwnerSeesTarget(IDamageable target)
+    {
+        NetworkBehaviour targetBehaviour = target as NetworkBehaviour;
+        if (targetBehaviour == null || !targetBehaviour.IsSpawned)
+            return false;
+
+        return ownerSeesTarget && ownerSeesTargetId == targetBehaviour.NetworkObjectId;
     }
 
     // Vzdálenost bez výšky – letecké jednotky jsou výš než bod na zemi, kam se jde.
@@ -632,6 +738,11 @@ public class GenericAttacker : NetworkBehaviour
         Transform selectedFirePoint = GetNextFirePoint();
         Vector3 origin = selectedFirePoint != null ? selectedFirePoint.position : transform.position;
 
+        // Klienti potřebují vědět, ze které hlavně se střílí (kvůli místu v animaci)
+        int firePointIndex = 0;
+        if (alternateFirePoints && alternateFirePoint != null && selectedFirePoint == alternateFirePoint)
+            firePointIndex = 1;
+
         // Pozice cíle se posílá klientům, aby efekt výstřelu mířil správně
         Component targetComponent = target as Component;
         bool hasTargetPosition = false;
@@ -641,7 +752,7 @@ public class GenericAttacker : NetworkBehaviour
             hasTargetPosition = true;
             targetPosition = targetComponent.transform.position;
         }
-        PlayShotClientRpc(origin, hasTargetPosition, targetPosition, fireSpeed);
+        PlayShotClientRpc(origin, hasTargetPosition, targetPosition, fireSpeed, firePointIndex);
     }
 
     private Transform GetNextFirePoint()
@@ -655,10 +766,42 @@ public class GenericAttacker : NetworkBehaviour
     }
 
     [ClientRpc]
-    private void PlayShotClientRpc(Vector3 origin, bool hasTargetPosition, Vector3 targetPosition, float fireSpeed)
+    private void PlayShotClientRpc(Vector3 origin, bool hasTargetPosition, Vector3 targetPosition, float fireSpeed, int firePointIndex)
     {
         SetFireAnimatorSpeed(fireSpeed);
 
+        // Animace, částice i zvuk se pustí ve stejné chvíli, kdy server ubral HP
+        RestartFireAnimation(firePointIndex);
+        PlayShotEffect(origin, hasTargetPosition, targetPosition);
+    }
+
+    /// <summary>
+    /// Přetočí útočnou animaci na místo, kde zbraň vystřelí.
+    /// Server střílí podle svého časovače a animace běží sama ve smyčce. Po změně cíle,
+    /// po mlze války nebo se zpožděním sítě se rozešly – HP ubylo dřív, než animace
+    /// vystřelila. Takhle se animace při každém výstřelu srovná se serverem.
+    /// </summary>
+    private void RestartFireAnimation(int firePointIndex)
+    {
+        if (animator == null || string.IsNullOrEmpty(fireStateName))
+            return;
+
+        // Model je skrytý v mlze války – Animator teď neběží
+        if (!animator.isActiveAndEnabled)
+            return;
+
+        float startTime = firePointAnimationTime;
+        if (firePointIndex == 1)
+            startTime = alternateFirePointAnimationTime;
+
+        animator.Play(fireStateName, 0, startTime);
+    }
+
+    /// <summary>
+    /// Přehraje částice, zvuk výstřelu a callback animace.
+    /// </summary>
+    private void PlayShotEffect(Vector3 origin, bool hasTargetPosition, Vector3 targetPosition)
+    {
         if (shotParticle != null)
         {
             shotParticle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
@@ -685,7 +828,8 @@ public class GenericAttacker : NetworkBehaviour
 
     private void SetFireAnimatorSpeed(float cooldown)
     {
-        if (animator == null)
+        // Skrytý model (mlha války) – Animator neběží, nastaví se při dalším výstřelu
+        if (animator == null || !animator.isActiveAndEnabled)
             return;
 
         // Match one animation loop (at its authored duration) to the time between shots.

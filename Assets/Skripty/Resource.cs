@@ -22,6 +22,10 @@ public abstract class Resource : NetworkBehaviour, IHarvestable
     public NetworkVariable<int> MaxCoriumAmount = new(writePerm: NetworkVariableWritePermission.Server);
     public int SpawnAmount = 100; // výchozí množství coria při spawnování resource
 
+    [Header("Označení výběru")]
+    [Tooltip("Velikost kroužku Unit Selection pod surovinou (násobí se ještě nastavením v Inspector skriptu).")]
+    public float SelectionScale = 1f;
+
     /// <summary>
     /// Typ suroviny pro inspektor. Základ je krystal, Scrap si to přepíše.
     /// </summary>

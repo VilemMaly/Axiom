@@ -375,6 +375,9 @@ MonoBehaviour:
   scanInterval: 0.25
   cooldownOverride: 0
   fireAnimationLoopDuration: 1
+  fireStateName: PhotonFire
+  firePointAnimationTime: 0
+  alternateFirePointAnimationTime: 0.5
 --- !u!114 &1835959705864612313
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -212,4 +212,29 @@ public class ResourceManager : NetworkBehaviour
     }
 
     #endregion
+
+
+    #region Paměť průzkumu
+
+    // Kdy naši průzkumníci naposledy byli u krystalu (Time.time). Vede jen server.
+    private readonly Dictionary<Resource, float> scoutVisitTimes = new Dictionary<Resource, float>();
+
+    /// <summary>Zapíše, že průzkumníci právě byli u tohoto krystalu.</summary>
+    public void MarkScouted(Resource resource)
+    {
+        if (resource == null) return;
+        scoutVisitTimes[resource] = Time.time;
+    }
+
+    /// <summary>Kdy jsme u krystalu byli naposledy. Vrací -1, když jsme tam ještě nebyli.</summary>
+    public float GetScoutVisitTime(Resource resource)
+    {
+        float visitTime;
+        if (resource != null && scoutVisitTimes.TryGetValue(resource, out visitTime))
+            return visitTime;
+
+        return -1f;
+    }
+
+    #endregion
 }

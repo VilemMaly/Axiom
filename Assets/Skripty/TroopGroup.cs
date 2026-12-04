@@ -54,6 +54,12 @@ public class TroopGroup : MonoBehaviour
     // Dva body, mezi kterými skupina hlídkuje (jen u rozkazu Patrol)
     public Vector3 PatrolStart { get; private set; }
     public Vector3 PatrolEnd { get; private set; }
+    // Dva body pro sběr (jen u rozkazu Harvest zadaného přes UI):
+    // u HarvestPoint se hledají suroviny, u DepositPoint budovy na vykládání
+    public Vector3 HarvestPoint { get; private set; }
+    public Vector3 DepositPoint { get; private set; }
+    // False = hráč body nezadal, AI hledá jako dřív (podle středu skupiny a Core)
+    public bool HasHarvestPoints { get; private set; }
     public Troop TargetTroop { get; private set; }
     public Building TargetBuilding { get; private set; }
     public Resource TargetResource { get; private set; }
@@ -145,6 +151,70 @@ public class TroopGroup : MonoBehaviour
 
     public void Prune() { for (int i = units.Count - 1; i >= 0; i--) if (units[i] == null) units.RemoveAt(i); }
 
+    /// <summary>
+    /// Má skupina aspoň jednu živou jednotku?
+    /// </summary>
+    public bool HasUnits()
+    {
+        foreach (Troop troop in units)
+        {
+            if (troop != null) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Najde místo, kde je nejvíc jednotek skupiny pohromadě, a vrátí jejich střed.
+    /// Jednotky, které se zatoulaly daleko, střed neovlivní.
+    /// Před voláním zkontroluj HasUnits().
+    /// </summary>
+    public Vector3 GetCrowdCenter(float radius)
+    {
+        // 1) Najdeme jednotku, která má kolem sebe nejvíc sousedů
+        Troop crowdTroop = null;
+        int bestCount = -1;
+        foreach (Troop troop in units)
+        {
+            if (troop == null) continue;
+
+            int count = CountUnitsNear(troop.transform.position, radius);
+            if (count > bestCount)
+            {
+                bestCount = count;
+                crowdTroop = troop;
+            }
+        }
+
+        if (crowdTroop == null) return transform.position;
+
+        // 2) Spočítáme průměrnou polohu jednotek v jejím okolí
+        Vector3 crowdPosition = crowdTroop.transform.position;
+        Vector3 sum = Vector3.zero;
+        int sumCount = 0;
+        foreach (Troop troop in units)
+        {
+            if (troop == null) continue;
+            if (Vector3.Distance(troop.transform.position, crowdPosition) > radius) continue;
+
+            sum += troop.transform.position;
+            sumCount++;
+        }
+
+        return sum / sumCount;
+    }
+
+    // Kolik jednotek skupiny stojí do vzdálenosti radius od bodu
+    private int CountUnitsNear(Vector3 position, float radius)
+    {
+        int count = 0;
+        foreach (Troop troop in units)
+        {
+            if (troop == null) continue;
+            if (Vector3.Distance(troop.transform.position, position) <= radius) count++;
+        }
+        return count;
+    }
+
     public static List<Troop> GetUnitsInSameGroup(Troop member)
     {
         List<Troop> result = new List<Troop>();
@@ -161,10 +231,18 @@ public class TroopGroup : MonoBehaviour
         owner?.RequestGroupOrder(this, task, position);
         StopAll();
         Task = task; ObjectivePosition = position; TargetTroop = null; TargetBuilding = null; TargetResource = null;
-        State = task == TroopGroupTask.Harvest ? TroopGroupState.Harvesting : task == TroopGroupTask.Scout ? TroopGroupState.Scouting : task == TroopGroupTask.Defend ? TroopGroupState.Idle : TroopGroupState.Moving;
+        HasHarvestPoints = false;
+        State =task == TroopGroupTask.Harvest ? TroopGroupState.Harvesting : task == TroopGroupTask.Scout ? TroopGroupState.Scouting : task == TroopGroupTask.Defend ? TroopGroupState.Idle : TroopGroupState.Moving;
         if (task == TroopGroupTask.Defend) troopAI.SetDefendPosition(position);
-        else if (task == TroopGroupTask.Scout || task == TroopGroupTask.Attack) MoveAll(position);
+        else if (task == TroopGroupTask.Attack) MoveAll(position);
+        else if (task == TroopGroupTask.Scout) troopAI.BeginScout();
         else if (task == TroopGroupTask.Harvest) troopAI.BeginHarvest();
+    }
+
+    /// <summary>Zapomene nepřátelskou skupinu, na kterou jsme útočili (např. když průzkumníci utekli).</summary>
+    internal void ClearTargetGroup()
+    {
+        TargetGroup = null;
     }
 
     /// <summary>
@@ -188,6 +266,30 @@ public class TroopGroup : MonoBehaviour
         respondingToAttack = false;
         State = TroopGroupState.Patrolling;
         troopAI.BeginPatrol();
+    }
+
+    /// <summary>
+    /// Nastaví skupině sběr podle dvou bodů. Suroviny se hledají nejblíž bodu těžby,
+    /// budovy na vykládání nejblíž bodu vykládání.
+    /// </summary>
+    public void SetHarvestPoints(Vector3 harvestPoint, Vector3 depositPoint)
+    {
+        Debug.Log($"[TroopGroup] Skupina {groupId} těží u {harvestPoint} a vykládá u {depositPoint}");
+        if (owner != null) owner.RequestHarvestOrder(this, harvestPoint, depositPoint);
+        StopAll();
+        Task = TroopGroupTask.Harvest;
+        ObjectivePosition = harvestPoint;
+        HarvestPoint = harvestPoint;
+        DepositPoint = depositPoint;
+        HasHarvestPoints = true;
+        TargetTroop = null;
+        TargetBuilding = null;
+        TargetResource = null;
+        TargetGroup = null;
+        attackingBuilding = false;
+        respondingToAttack = false;
+        State = TroopGroupState.Harvesting;
+        troopAI.BeginHarvest();
     }
 
     public void Attack(Troop target)
@@ -229,24 +331,110 @@ public class TroopGroup : MonoBehaviour
     {
         if (enemyGroup == null || enemyGroup == this) return;
         enemyGroup.Prune();
-        List<Troop> validTargets = new List<Troop>();
+
+        bool anyAlive = false;
         foreach (Troop candidate in enemyGroup.Units)
             if (candidate != null && candidate.Health.Value > 0)
-                validTargets.Add(candidate);
-        if (validTargets.Count == 0) return;
+                anyAlive = true;
+        if (!anyAlive) return;
 
         State = TroopGroupState.Attacking;
         foreach (Troop troop in units)
         {
             if (troop == null) continue;
-            if (troop.hasTarget()) continue;
             // Jednotky bez zbraně (Cargo) k nepříteli neposíláme
             if (troop.GetComponent<GenericAttacker>() == null) continue;
-            Troop target = validTargets[UnityEngine.Random.Range(0, validTargets.Count)];
+
+            // Jednotka už bojuje – jen zkontrolovat, jestli nehoní někoho daleko
+            if (troop.hasTarget())
+            {
+                RetargetIfTooFar(troop, enemyGroup);
+                continue;
+            }
+
+            Troop target = PickTargetFor(troop, enemyGroup);
+            if (target == null) continue;
             Debug.Log($"[TroopGroup] Group {groupId} attacking enemy group {enemyGroup.GroupId} owned by {enemyGroup.OwnerClientId} with troop {troop.Type} targeting {target.Type}");
+            // K cíli jednotku dovede GenericAttacker (a v dosahu ji zastaví)
             troop.Attack(target);
-            troop.MoveTo(target.transform.position);
         }
+    }
+
+    /// <summary>
+    /// Vybere cíl pro jednotku z nepřátelské skupiny.
+    /// Náhodně jen z nepřátel, na které jednotka dosáhne. Když na nikoho nedosáhne, vezme nejbližšího.
+    /// Dřív se bral náhodný nepřítel z celé skupiny – i čerstvě spawnutý daleko na základně,
+    /// a jednotka pak prošla kolem nepřátel v dosahu a nezastavila se.
+    /// </summary>
+    public Troop PickTargetFor(Troop attacker, TroopGroup enemyGroup)
+    {
+        if (attacker == null || enemyGroup == null) return null;
+
+        List<Troop> inRange = new List<Troop>();
+        Troop nearest = null;
+        float nearestDistance = float.MaxValue;
+
+        foreach (Troop candidate in enemyGroup.Units)
+        {
+            if (!CanAttackTroop(attacker, candidate)) continue;
+
+            float distance = Vector3.Distance(attacker.transform.position, candidate.transform.position);
+            if (distance <= attacker.AttackRange)
+                inRange.Add(candidate);
+
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearest = candidate;
+            }
+        }
+
+        if (inRange.Count > 0)
+            return inRange[UnityEngine.Random.Range(0, inRange.Count)];
+
+        return nearest;
+    }
+
+    /// <summary>
+    /// Když jednotka míří na nepřítele mimo svůj dosah, ale jiný nepřítel ze skupiny
+    /// je v dosahu, přepne se na něj. Jednotka tak nejde přes bojiště za vzdáleným cílem.
+    /// </summary>
+    public void RetargetIfTooFar(Troop troop, TroopGroup enemyGroup)
+    {
+        if (troop == null || enemyGroup == null) return;
+
+        GenericAttacker attacker = troop.GetComponent<GenericAttacker>();
+        if (attacker == null) return;
+
+        // Budovy a jiné cíle neměníme, jen jednotky
+        Troop currentTarget = attacker.CurrentTarget as Troop;
+        if (currentTarget == null) return;
+
+        // Cíl zadaný hráčem nepřebíjíme
+        if (currentTarget == TargetTroop) return;
+
+        float distance = Vector3.Distance(troop.transform.position, currentTarget.transform.position);
+        if (distance <= troop.AttackRange) return;
+
+        Troop newTarget = PickTargetFor(troop, enemyGroup);
+        if (newTarget == null || newTarget == currentTarget) return;
+
+        // Přepnout jen na nepřítele, který je opravdu v dosahu
+        float newDistance = Vector3.Distance(troop.transform.position, newTarget.transform.position);
+        if (newDistance > troop.AttackRange) return;
+
+        Debug.Log($"[TroopGroup] {troop.name} mění cíl na {newTarget.name}, původní cíl je mimo dosah");
+        troop.Attack(newTarget);
+    }
+
+    // Může jednotka na tohoto nepřítele vůbec útočit? (živý, cizí, letecký jen když umí na vzduch)
+    private bool CanAttackTroop(Troop attacker, Troop candidate)
+    {
+        if (candidate == null) return false;
+        if (candidate.Health.Value <= 0) return false;
+        if (candidate.OwnerClientId == attacker.OwnerClientId) return false;
+        if (candidate.IsAirUnit && !attacker.CanAttackAir) return false;
+        return true;
     }
 
     private void AttackRandom(Building enemyBuilding)
@@ -272,8 +460,8 @@ public class TroopGroup : MonoBehaviour
             if (troop.GetComponent<GenericAttacker>() == null) continue;
             Building target = enemyBuilding;
             Debug.Log($"[TroopGroup] Group {groupId} attacking enemy building {enemyBuilding.Type} owned by {enemyBuilding.OwnerClientId} with troop {troop.Type} targeting {target.Type}");
+            // K cíli jednotku dovede GenericAttacker (a v dosahu ji zastaví)
             troop.Attack(target);
-            troop.MoveTo(target.transform.position);
         }
     }
 
@@ -349,6 +537,7 @@ public class TroopGroup : MonoBehaviour
     {
         StopAll();
         TargetResource = resource; Task = TroopGroupTask.Harvest; State = TroopGroupState.Harvesting;
+        HasHarvestPoints = false;
         troopAI.BeginHarvest();
     }
 

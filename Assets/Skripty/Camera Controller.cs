@@ -70,6 +70,14 @@ public class CameraController : NetworkBehaviour
     [SerializeField, Min(0f)] private float polovinaStranyMapy = 50f;
     public bool povolitZoom;
 
+    [Header("Sledování (panel jednotek)")]
+    [Tooltip("Plynulost přesunu kamery na sledovaný bod (vyšší = rychlejší dojezd).")]
+    [SerializeField, Min(0.0001f)] private float plynulostSledovani = 4f;
+
+    // Když je true, kamera se drží na sledovaném bodě a hráč s ní nehýbe
+    private bool sledujeBod;
+    private Vector3 sledovanyBod;
+
     private float aktualniRychlost = 0f;
     private float cilovaVelikostZoomu;
 
@@ -153,7 +161,10 @@ public class CameraController : NetworkBehaviour
             return;
         }
 
-        ZpracujPohyb();
+        if (sledujeBod)
+            ZpracujSledovani();
+        else
+            ZpracujPohyb();
         ZpracujZoom();
         ZpracujVyskuNadZemi();
         RotateCamera();
@@ -237,6 +248,49 @@ public class CameraController : NetworkBehaviour
 
         // Posun škálovaný Time.deltaTime -> stejná ujetá vzdálenost za sekundu bez ohledu na FPS
         transform.position += smer3D * aktualniRychlost * Time.deltaTime;
+
+        OmezPozici();
+    }
+
+    /// <summary>
+    /// Kamera se bude plynule držet na tomto bodě (např. střed skupiny jednotek).
+    /// Volá se každý snímek, dokud se má bod sledovat.
+    /// </summary>
+    public void SledujBod(Vector3 bod)
+    {
+        sledujeBod = true;
+        sledovanyBod = bod;
+    }
+
+    /// <summary>
+    /// Kamera přestane sledovat bod a hráč s ní zase může volně hýbat.
+    /// </summary>
+    public void PrestanSledovat()
+    {
+        sledujeBod = false;
+    }
+
+    /// <summary>
+    /// Plynule posune kameru tak, aby se dívala doprostřed na sledovaný bod.
+    /// </summary>
+    private void ZpracujSledovani()
+    {
+        aktualniRychlost = 0f;
+
+        // Kamera se dívá šikmo dolů – spočítáme, kde musí stát,
+        // aby střed obrazu padl přesně na sledovaný bod
+        Vector3 smerPohledu = cilovaKamera.transform.forward;
+        Vector3 cil = sledovanyBod;
+        if (smerPohledu.y < -0.01f)
+        {
+            float vyska = cilovaKamera.transform.position.y - sledovanyBod.y;
+            float vzdalenost = vyska / -smerPohledu.y;
+            cil = sledovanyBod - smerPohledu * vzdalenost;
+        }
+
+        // Výšku dál řídí ZpracujVyskuNadZemi, tady měníme jen X a Z
+        cil.y = transform.position.y;
+        transform.position = Vector3.Lerp(transform.position, cil, 1f - Mathf.Exp(-plynulostSledovani * Time.deltaTime));
 
         OmezPozici();
     }

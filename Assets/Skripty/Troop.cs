@@ -68,6 +68,9 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     [Tooltip("Dosah, na který jednotka útočí")]
     public float AttackRange;
     public float AttackSpeed;
+    [Header("Označení výběru")]
+    [Tooltip("Velikost kroužku Unit Selection pod jednotkou (násobí se ještě nastavením v Inspector skriptu).")]
+    public float SelectionScale = 1f;
     [Header("Air combat")]
     [Tooltip("Can this troop attack air units?")]
     public bool CanAttackAir;
@@ -106,8 +109,12 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     private bool isMoving;
     private bool combatMovementPaused;
 
+    // true = jednotku vidí nepřítel (mlha války). Nastavuje jen server.
     public NetworkVariable<bool> isVisible = new(false, writePerm: NetworkVariableWritePermission.Server);
     public bool isDiscovered = false;
+
+    // Všechny jednotky ve hře – server z nich zjišťuje, kdo koho vidí
+    public static readonly List<Troop> AllTroops = new List<Troop>();
     Vector3 lastKnownPosition;
     private TroopMaterial troopMaterial;
 
@@ -123,7 +130,6 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     
 
     private List<Building> buildingsInRange = new();
-    private readonly HashSet<ulong> buildingVisionSources = new();
     private readonly Collider[] buildingResults = new Collider[64];
     private float nextBuildingScan;
 
@@ -241,6 +247,8 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         // Na klientovi se slot musí převzít ze serveru, jinak by byl vždy 0
         if (!IsServer) groupSpriteIndex = GroupSlotIndex.Value;
 
+        AllTroops.Add(this);
+
         currentVisibility.gameObject.transform.localScale =
             new Vector3(SightRange/2, SightRange/2, SightRange/2);
         if (!IsOwner)
@@ -285,6 +293,12 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         OnSpawned();
 
         troopMaterial = GetComponent<TroopMaterial>();
+
+        // Nepřátelská jednotka se zobrazí jen když ji vidíme (i pro hráče připojené později)
+        isVisible.OnValueChanged += OnIsVisibleChanged;
+        if (!IsOwner)
+            SetVisibilityLocally(isVisible.Value);
+
         Agent = GetComponent<NavMeshAgent>();
         Agent.enabled = true;
         Agent.isStopped = combatMovementPaused;
@@ -342,7 +356,9 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     public override void OnNetworkDespawn()
     {
         IsOperational = false;
+        AllTroops.Remove(this);
         Health.OnValueChanged -= OnHealthChanged;
+        isVisible.OnValueChanged -= OnIsVisibleChanged;
         if (Group != null) Group.RemoveUnit(this);
 
         if (IsOwner &&
@@ -488,6 +504,38 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         Agent.SetDestination(hit.position);
 
         MoveClientRpc(hit.position);
+    }
+
+    /// <summary>
+    /// Jen server: jednotka zahodí cestu a zůstane stát (např. když má cíl v dosahu a střílí).
+    /// </summary>
+    public void StopMoving()
+    {
+        if (!IsServer || Agent == null || !Agent.enabled || !Agent.isOnNavMesh) return;
+
+        // Už stojí – nic neposílat, volá se to při každém skenu cíle
+        if (!Agent.hasPath && !Agent.pathPending) return;
+
+        Agent.ResetPath();
+        StopMovingClientRpc();
+    }
+
+    /// <summary>
+    /// Má jednotka právě nějakou cestu, po které jde?
+    /// </summary>
+    public bool HasMovePath()
+    {
+        if (Agent == null || !Agent.enabled) return false;
+        return Agent.hasPath || Agent.pathPending;
+    }
+
+    [ClientRpc]
+    private void StopMovingClientRpc()
+    {
+        if (IsServer) return;
+        if (Agent == null || !Agent.enabled || !Agent.isOnNavMesh) return;
+
+        Agent.ResetPath();
     }
 
     [ClientRpc]
@@ -691,120 +739,61 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         GetComponent<NetworkObject>().Despawn();
     }
 
-    protected virtual void ScanSurroundingsServer()
+    /// <summary>
+    /// Server: zjistí, jestli tuhle jednotku vidí některý nepřítel, a uloží to do isVisible.
+    /// Klienti pak podle isVisible jednotku zobrazí nebo skryjí (OnIsVisibleChanged).
+    /// </summary>
+    private void UpdateVisibilityServer()
     {
-        // Odhalení nepřátelských budov podle SightRange TÉTO jednotky.
-        // buildingsInRange se plní přes ScanBuildings(), který hledá právě
-        // v dosahu SightRange jednotky, takže každá nepřátelská budova v seznamu
-        // je v dosahu mé jednotky a může se odhalit.
-        if (buildingsInRange.Count > 0)
-        {
-            foreach (Building building in buildingsInRange)
-            {
-                if (building == null || building.OwnerClientId == OwnerClientId || building.Health.Value <= 0)
-                {
-                    continue;
-                }
-
-                Debug.Log($"[Troop] Budova {building.Type} je viditelná");
-                building.ChangeVisibilityClientRpc(true);
-            }
-        }
-
-        List<Troop> nearbyTroops = ScanTroops();
-        if(isVisible.Value == false)
-        {
-            ChangeVisibilityClientRpc(false);
-        }
-        if (nearbyTroops.Count > 0)
-        {
-            foreach (Troop troop in nearbyTroops)
-            {
-                if (troop == null || troop.OwnerClientId == OwnerClientId || troop.Health.Value <= 0)
-                    {
-                        isVisible.Value = false;
-                        continue;
-                    }
-
-                // pokud ji nevlastním tak mě vidí
-                if(Vector3.Distance(transform.position, troop.transform.position) <= troop.SightRange)
-                {
-                    isVisible.Value = true;
-                    Debug.Log($"[Troop] {Type} je viditelná");
-                    ChangeVisibilityClientRpc(true);
-                    return;
-                }
-                
-            }
-        }
-
-        if (buildingsInRange.Count > 0)
-        {
-            foreach (Building building in buildingsInRange)
-            {
-                if (building == null || building.OwnerClientId == OwnerClientId || building.Health.Value <= 0)
-                    {
-                        isVisible.Value = false;
-                        continue;
-                    }
-
-                // pokud ji nevlastním tak mě vidí
-                if(Vector3.Distance(transform.position, building.transform.position) <= building.SightRange)
-                {
-                    isVisible.Value = true;
-                    Debug.Log($"[Troop] {Type} je viditelná");
-                    ChangeVisibilityClientRpc(true);
-                    return;
-                }
-                
-            }
-        }
-
-        
+        bool seen = IsSeenByEnemyServer();
+        if (isVisible.Value != seen)
+            isVisible.Value = seen;
     }
 
-    [ClientRpc]
-    protected virtual void ChangeVisibilityClientRpc(bool IsVisible)
+    /// <summary>
+    /// Vidí tuhle jednotku některá nepřátelská jednotka nebo budova?
+    /// Počítá se s dohledem (SightRange) toho, kdo se dívá, ne téhle jednotky.
+    /// </summary>
+    private bool IsSeenByEnemyServer()
     {
-        if(IsOwner)
-            return;
-
-        SetVisibilityLocally(IsVisible || buildingVisionSources.Count > 0);
-    }
-
-    /// <summary>Sets this troop visible only to a building owner's client.</summary>
-    public void SetBuildingVisionForClient(ulong sourceNetworkObjectId, ulong viewerClientId, bool visible)
-    {
-        if (!IsServer || viewerClientId == OwnerClientId || NetworkManager.Singleton == null ||
-            !NetworkManager.Singleton.ConnectedClients.ContainsKey(viewerClientId))
-            return;
-
-        ClientRpcParams rpcParams = new ClientRpcParams
+        foreach (Troop troop in AllTroops)
         {
-            Send = new ClientRpcSendParams
-            {
-                TargetClientIds = new[] { viewerClientId }
-            }
-        };
+            if (troop == null || troop.OwnerClientId == OwnerClientId) continue;
+            if (troop.CanSeePosition(transform.position)) return true;
+        }
 
-        SetBuildingVisionClientRpc(sourceNetworkObjectId, visible, rpcParams);
+        foreach (Building building in Building.AllBuildings)
+        {
+            if (building == null || building.OwnerClientId == OwnerClientId) continue;
+            if (building.CanSeePosition(transform.position)) return true;
+        }
+
+        return false;
     }
 
-    [ClientRpc]
-    private void SetBuildingVisionClientRpc(
-        ulong sourceNetworkObjectId,
-        bool visible,
-        ClientRpcParams clientRpcParams = default)
+    /// <summary>
+    /// Vidí tahle jednotka na dané místo? (žije a místo je v jejím SightRange)
+    /// </summary>
+    public bool CanSeePosition(Vector3 position)
     {
-        if (IsOwner)
-            return;
+        if (!IsOperational || Health.Value <= 0 || SightRange <= 0f) return false;
+        return Vector3.Distance(transform.position, position) <= SightRange;
+    }
 
-        if (visible)
-            buildingVisionSources.Add(sourceNetworkObjectId);
-        else
-            buildingVisionSources.Remove(sourceNetworkObjectId);
+    private void OnIsVisibleChanged(bool previousValue, bool newValue)
+    {
+        // Svoje jednotky vidím vždycky
+        if (IsOwner) return;
+        SetVisibilityLocally(newValue);
+    }
 
-        SetVisibilityLocally(isVisible.Value || buildingVisionSources.Count > 0);
+    /// <summary>
+    /// Je model jednotky na TOMTO počítači vidět (není skrytý v mlze války)?
+    /// </summary>
+    public bool IsModelVisibleLocally()
+    {
+        if (troopMaterial == null || troopMaterial.model == null) return true;
+        return troopMaterial.model.activeSelf;
     }
 
     private void SetVisibilityLocally(bool visible)
@@ -860,7 +849,7 @@ public abstract class Troop : NetworkBehaviour, IDamageable
             buildingsInRange = ScanBuildings();
             if(IsServer)
             {
-                ScanSurroundingsServer();
+                UpdateVisibilityServer();
             }
 
         }

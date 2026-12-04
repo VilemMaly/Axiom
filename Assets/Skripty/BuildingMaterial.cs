@@ -27,11 +27,16 @@ public class BuildingMaterial : NetworkBehaviour
         InitializeModelBuildData();
     }
 
-    private void InitializeModelBuildData()
+    /// <summary>
+    /// Změří výšku modelu. Musí proběhnout dřív, než se model skryje v mlze války,
+    /// protože skrytý model má nulovou velikost.
+    /// </summary>
+    public void InitializeModelBuildData()
     {
-        if (modelBuildDataInitialized || model == null)
+        if (modelBuildDataInitialized) return;
+        if (model == null)
             {
-                Debug.LogWarning("[BuildingMaterial] Nemá žádný model nebo už byl inicializován");
+                Debug.LogWarning("[BuildingMaterial] Nemá žádný model");
                 return;
             }
 

@@ -24,20 +24,26 @@ public abstract class Building : NetworkBehaviour, IDamageable
     public float AttackSpeed;
     public float AttackCooldown;
     public float SightRange;
+    [Header("Označení výběru")]
+    [Tooltip("Velikost kroužku Unit Selection pod budovou (násobí se ještě nastavením v Inspector skriptu).")]
+    public float SelectionScale = 1f;
     [Header("Air combat")]
     [Tooltip("Can this building attack air units?")]
     public bool CanAttackAir;
     public bool IsPowerSource;
     public bool IsEnergyConsumer;
     private bool IsDestroyed = false;
+    // true = budovu vidí nepřítel (mlha války). Nastavuje jen server.
     public NetworkVariable<bool> isVisible = new(false, writePerm: NetworkVariableWritePermission.Server);
     private StatusBar statusBar = null;
-    private bool isVisibleToClient = true;
     public GameObject visibilityMap;
     [SerializeField] private NavMeshObstacle BuildingObstacle;
-    [SerializeField, Min(0.05f)] private float troopVisibilityScanInterval = 0.25f;
-    private readonly HashSet<Troop> troopsVisibleToThisBuilding = new();
-    private float nextTroopVisibilityScanTime;
+    [Tooltip("Jak často server kontroluje, jestli budovu vidí nepřítel (v sekundách).")]
+    [SerializeField, Min(0.05f)] private float visibilityScanInterval = 0.25f;
+    private float nextVisibilityScanTime;
+
+    // Všechny budovy ve hře – server z nich zjišťuje, kdo koho vidí
+    public static readonly List<Building> AllBuildings = new List<Building>();
 
     public enum BuildingType
     {
@@ -155,6 +161,8 @@ public abstract class Building : NetworkBehaviour, IDamageable
 
     public override void OnNetworkSpawn()
     {
+        AllBuildings.Add(this);
+
         visibilityMap.gameObject.transform.localScale =
             new Vector3(SightRange/2, SightRange/2, SightRange/2);
         if (!IsOwner)
@@ -190,6 +198,12 @@ public abstract class Building : NetworkBehaviour, IDamageable
         IsOperational = true;
 
         buildingMaterial = GetComponent<BuildingMaterial>();
+
+        // Nepřátelská budova se zobrazí jen když ji vidíme (i pro hráče připojené později)
+        isVisible.OnValueChanged += OnIsVisibleChanged;
+        if (!IsOwner)
+            SetVisibilityLocally(isVisible.Value);
+
         if (IsOwner || IsServer)
         {
             BuildingInteractor interactor = NetworkManager.Singleton.ConnectedClients[OwnerClientId].PlayerObject.GetComponent<BuildingInteractor>();
@@ -234,17 +248,12 @@ public abstract class Building : NetworkBehaviour, IDamageable
             statusBar = GetComponent<BuildingSpawner>().troopLoading;
             UpdateStatusBarVisibility();
         }
-
-        if(IsServer)
-        {
-            ChangeVisibilityClientRpc(false);
-        }
-        
     }
 
     public override void OnNetworkDespawn()
     {
-        ClearBuildingTroopVisibility();
+        AllBuildings.Remove(this);
+        isVisible.OnValueChanged -= OnIsVisibleChanged;
         IsConstructionComplete.OnValueChanged -= OnConstructionCompleteChanged;
         onDestroy();
         IsOperational = false;
@@ -372,7 +381,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
             return;
 
         statusBar.pivot.gameObject.SetActive(
-            IsConstructionComplete.Value && (IsOwner || isVisibleToClient));
+            IsConstructionComplete.Value && (IsOwner || isVisible.Value));
     }
 
     private void UpdateBuildingObstacle()
@@ -386,15 +395,31 @@ public abstract class Building : NetworkBehaviour, IDamageable
     {
     }
 
-    [ClientRpc]
-    public virtual void ChangeVisibilityClientRpc(bool IsVisible)
+    private void OnIsVisibleChanged(bool previousValue, bool newValue)
     {
-        isVisibleToClient = IsVisible;
-        if(IsOwner)
-            return;
+        // Svoje budovy vidím vždycky
+        if (IsOwner) return;
+        SetVisibilityLocally(newValue);
+    }
+
+    private void SetVisibilityLocally(bool visible)
+    {
         UpdateStatusBarVisibility();
-        buildingMaterial.model.SetActive(IsVisible);
-        
+        if (buildingMaterial != null && buildingMaterial.model != null)
+        {
+            // Výšku modelu je potřeba změřit ještě před skrytím
+            buildingMaterial.InitializeModelBuildData();
+            buildingMaterial.model.SetActive(visible);
+        }
+    }
+
+    /// <summary>
+    /// Je model budovy na TOMTO počítači vidět (není skrytý v mlze války)?
+    /// </summary>
+    public bool IsModelVisibleLocally()
+    {
+        if (buildingMaterial == null || buildingMaterial.model == null) return true;
+        return buildingMaterial.model.activeSelf;
     }
     public void searchForEnergyConnections()
     {
@@ -459,7 +484,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
         if (!IsServer)
             return;
 
-        UpdateBuildingTroopVisibility();
+        UpdateVisibilityServer();
 
         if (!IsConstructionComplete.Value)
         {
@@ -498,67 +523,52 @@ public abstract class Building : NetworkBehaviour, IDamageable
         }
     }
 
-    private void UpdateBuildingTroopVisibility()
+    /// <summary>
+    /// Server: jednou za chvíli zjistí, jestli budovu vidí některý nepřítel.
+    /// Jakmile ji nepřítel jednou objeví, zůstane mu vidět napořád.
+    /// </summary>
+    private void UpdateVisibilityServer()
     {
-        bool canSeeTroops = IsConstructionComplete.Value && IsOperational && SightRange > 0f;
-        if (!canSeeTroops)
-        {
-            ClearBuildingTroopVisibility();
-            return;
-        }
-
-        if (Time.time < nextTroopVisibilityScanTime)
+        // Už objevená budova se znovu neschovává
+        if (isVisible.Value)
             return;
 
-        nextTroopVisibilityScanTime = Time.time + troopVisibilityScanInterval;
-        Collider[] hits = Physics.OverlapSphere(
-            transform.position,
-            SightRange,
-            ~0,
-            QueryTriggerInteraction.Collide);
+        if (Time.time < nextVisibilityScanTime)
+            return;
+        nextVisibilityScanTime = Time.time + visibilityScanInterval;
 
-        HashSet<Troop> troopsInSight = new();
-        foreach (Collider hit in hits)
-        {
-            if (hit == null)
-                continue;
-
-            Troop troop = hit.GetComponentInParent<Troop>();
-            if (troop == null || troop.OwnerClientId == OwnerClientId || troop.Health.Value <= 0)
-                continue;
-
-            troopsInSight.Add(troop);
-            if (troopsVisibleToThisBuilding.Add(troop))
-                troop.SetBuildingVisionForClient(NetworkObjectId, OwnerClientId, true);
-        }
-
-        List<Troop> noLongerInSight = new();
-        foreach (Troop troop in troopsVisibleToThisBuilding)
-        {
-            if (troop == null || !troopsInSight.Contains(troop))
-                noLongerInSight.Add(troop);
-        }
-
-        foreach (Troop troop in noLongerInSight)
-        {
-            troopsVisibleToThisBuilding.Remove(troop);
-            if (troop != null)
-                troop.SetBuildingVisionForClient(NetworkObjectId, OwnerClientId, false);
-        }
+        if (IsSeenByEnemyServer())
+            isVisible.Value = true;
     }
 
-    private void ClearBuildingTroopVisibility()
+    /// <summary>
+    /// Vidí tuhle budovu některá nepřátelská jednotka nebo budova?
+    /// Počítá se s dohledem (SightRange) toho, kdo se dívá.
+    /// </summary>
+    private bool IsSeenByEnemyServer()
     {
-        if (troopsVisibleToThisBuilding.Count == 0)
-            return;
-
-        foreach (Troop troop in troopsVisibleToThisBuilding)
+        foreach (Troop troop in Troop.AllTroops)
         {
-            if (troop != null)
-                troop.SetBuildingVisionForClient(NetworkObjectId, OwnerClientId, false);
+            if (troop == null || troop.OwnerClientId == OwnerClientId) continue;
+            if (troop.CanSeePosition(transform.position)) return true;
         }
 
-        troopsVisibleToThisBuilding.Clear();
+        foreach (Building building in AllBuildings)
+        {
+            if (building == null || building.OwnerClientId == OwnerClientId) continue;
+            if (building.CanSeePosition(transform.position)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Vidí tahle budova na dané místo? Jen dostavěná a funkční budova má dohled.
+    /// </summary>
+    public bool CanSeePosition(Vector3 position)
+    {
+        if (!IsOperational || !IsConstructionComplete.Value || SightRange <= 0f) return false;
+        return Vector3.Distance(transform.position, position) <= SightRange;
     }
 
     private void UpdateOperation()

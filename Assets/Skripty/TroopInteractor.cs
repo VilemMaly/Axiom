@@ -222,6 +222,23 @@ public class TroopInteractor : NetworkBehaviour
         group.SetPatrol(start, end);
     }
 
+    /// <summary>Pošle serveru rozkaz sběru se dvěma body (těžba a vykládání).</summary>
+    internal void RequestHarvestOrder(TroopGroup group, Vector3 harvestPoint, Vector3 depositPoint)
+    {
+        if (group == null || !myGroups.Contains(group) || !IsOwner || IsServer) return;
+        SetHarvestOrderServerRpc(group.GroupId, harvestPoint, depositPoint);
+    }
+
+    [ServerRpc]
+    private void SetHarvestOrderServerRpc(int groupId, Vector3 harvestPoint, Vector3 depositPoint, ServerRpcParams rpcParams = default)
+    {
+        if (rpcParams.Receive.SenderClientId != OwnerClientId) return;
+        TroopGroup group = FindGroupById(groupId);
+        if (group == null) group = EnsureServerGroup(groupId);
+        if (group == null) return;
+        group.SetHarvestPoints(harvestPoint, depositPoint);
+    }
+
     // TroopGroup is intentionally a local MonoBehaviour, so RPCs carry only its
     // stable per-player ID. This also handles a spawn request arriving before
     // the separate group-creation RPC has been processed.

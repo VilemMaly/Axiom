@@ -26,6 +26,16 @@ public class Inspector : MonoBehaviour
     [Header("Dostupná data")]
     [SerializeField] private List<InspectorData> inspectorData = new List<InspectorData>();
 
+    [Header("Označení výběru (Unit Selection)")]
+    [Tooltip("Kroužek, který se ukáže pod vybranou budovou, jednotkou nebo surovinou (Unit_Selection_v1 pod hráčem).")]
+    [SerializeField] private GameObject unitSelection;
+    [Tooltip("Vrstva terénu – kroužek se položí na zem pod objektem.")]
+    [SerializeField] private LayerMask groundLayer;
+    [Tooltip("Jak vysoko nad terénem kroužek leží.")]
+    [SerializeField] private float selectionHeight = 0.05f;
+    [Tooltip("Násobí velikost, kterou má objekt nastavenou v Troop / Building / Resource (SelectionScale).")]
+    [SerializeField] private float selectionScaleMultiplier = 1f;
+
     private Troop selectedTroop;
     private Building selectedBuilding;
     private Resource selectedResource;
@@ -33,6 +43,16 @@ public class Inspector : MonoBehaviour
     // true = inspektor právě ukazuje to, nad čím je myš v UI (tlačítko, slot).
     // Selector mezitím inspektor nepřepisuje.
     private bool uiHover;
+
+    // Objekt ve hře, pod kterým je kroužek vidět. Prefaby z menu sem nepatří.
+    private Transform markedObject;
+    private float markedObjectScale;
+
+    // Místo, kam kroužek položí TroopUIController (střed skupiny).
+    // Použije se jen tehdy, když inspektor zrovna neukazuje žádný objekt.
+    private bool groupMarkActive;
+    private Vector3 groupMarkPosition;
+    private float groupMarkScale;
 
     private void Update()
     {
@@ -42,6 +62,77 @@ public class Inspector : MonoBehaviour
         // Korium v surovině se mění při těžbě, proto ho obnovujeme každý snímek
         if (selectedResource != null)
             UpdateResourceStats();
+    }
+
+    // LateUpdate, protože kamera (a s ní celý hráč) se posouvá v Update –
+    // kroužek je dítě hráče, takže jeho pozici nastavíme až po kameře
+    private void LateUpdate()
+    {
+        UpdateUnitSelection();
+    }
+
+    /// <summary>
+    /// Položí kroužek pod označený objekt, jinak na střed skupiny, jinak ho schová.
+    /// </summary>
+    private void UpdateUnitSelection()
+    {
+        if (unitSelection == null) return;
+
+        if (markedObject != null)
+            PlaceUnitSelection(markedObject.position, markedObjectScale);
+        else if (groupMarkActive)
+            PlaceUnitSelection(groupMarkPosition, groupMarkScale);
+        else if (unitSelection.activeSelf)
+            unitSelection.SetActive(false);
+    }
+
+    /// <summary>
+    /// Dá kroužek těsně nad terén pod zadaný bod a nastaví mu velikost.
+    /// </summary>
+    private void PlaceUnitSelection(Vector3 position, float scale)
+    {
+        Vector3 groundPoint = position;
+
+        // Paprsek shora dolů najde terén pod objektem
+        RaycastHit hit;
+        Vector3 rayStart = position + Vector3.up * 50f;
+        if (Physics.Raycast(rayStart, Vector3.down, out hit, 200f, groundLayer))
+            groundPoint = hit.point;
+
+        groundPoint.y += selectionHeight;
+        unitSelection.transform.position = groundPoint;
+
+        float finalScale = scale * selectionScaleMultiplier;
+        unitSelection.transform.localScale = new Vector3(finalScale, finalScale, finalScale);
+
+        if (!unitSelection.activeSelf)
+            unitSelection.SetActive(true);
+    }
+
+    // Zapamatuje si objekt, pod kterým má být kroužek
+    private void MarkObject(Transform target, float scale)
+    {
+        markedObject = target;
+        markedObjectScale = scale;
+    }
+
+    /// <summary>
+    /// Ukáže kroužek na zadaném místě (např. ve středu skupiny jednotek).
+    /// Přednost má ale objekt, který inspektor právě ukazuje.
+    /// </summary>
+    public void ShowGroupSelection(Vector3 position, float scale)
+    {
+        groupMarkActive = true;
+        groupMarkPosition = position;
+        groupMarkScale = scale;
+    }
+
+    /// <summary>
+    /// Schová kroužek skupiny (panel jednotek se zavřel nebo skupina nemá jednotky).
+    /// </summary>
+    public void HideGroupSelection()
+    {
+        groupMarkActive = false;
     }
 
     public bool ShowInspector(Troop troop)
@@ -60,7 +151,11 @@ public class Inspector : MonoBehaviour
         InspectorPanel.SetActive(true);
         InspectorData data = inspectorData.Find(item =>
             item != null && item.Troop && item.TroopType == troop.Type);
-        return ShowInspectorData(data);
+        bool found = ShowInspectorData(data);
+
+        // Kroužek ukážeme, i když k jednotce chybí popisek
+        MarkObject(troop.transform, troop.SelectionScale);
+        return found;
     }
 
     public bool ShowInspector(Building building)
@@ -81,7 +176,10 @@ public class Inspector : MonoBehaviour
         int energyNet = building.EnergyProduction - building.EnergyConsumption;
         SetText(coriumText, $"{coriumNet:+#;-#;0} corium/sec", coriumNet > 0 ? green : coriumNet < 0 ? red : neutral);
         SetText(energyText, $"{energyNet:+#;-#;0} energy/sec", energyNet > 0 ? green : energyNet < 0 ? red : neutral);
-        return ShowInspectorData(data);
+        bool found = ShowInspectorData(data);
+
+        MarkObject(building.transform, building.SelectionScale);
+        return found;
     }
 
     /// <summary>
@@ -106,6 +204,7 @@ public class Inspector : MonoBehaviour
 
         InspectorData data = FindResourceData(resource.Type);
         bool found = ShowInspectorData(data);
+        MarkObject(resource.transform, resource.SelectionScale);
         if (!found)
             return false;
 
@@ -164,6 +263,9 @@ public class Inspector : MonoBehaviour
         uiHover = true;
         ShowInspector(troopPrefab);
 
+        // Prefab není ve hře – kroužek pod ním nemá smysl
+        markedObject = null;
+
         // Prefab není ve hře, takže nemá živé životy – ukážeme jen maximum.
         // selectedTroop vynulujeme, aby Update nečetl síťovou proměnnou prefabu.
         selectedTroop = null;
@@ -181,6 +283,8 @@ public class Inspector : MonoBehaviour
         uiHover = true;
         ShowInspector(buildingPrefab);
 
+        // Prefab není ve hře – kroužek pod ním nemá smysl
+        markedObject = null;
         selectedBuilding = null;
         SetText(healthText, buildingPrefab.MaxHealth.ToString(), neutral);
         SetText(costText, buildingPrefab.RequiredCorium.ToString(), neutral);
@@ -238,6 +342,7 @@ public class Inspector : MonoBehaviour
         selectedTroop = null;
         selectedBuilding = null;
         selectedResource = null;
+        markedObject = null;
         if (nameText != null)
             nameText.text = string.Empty;
 

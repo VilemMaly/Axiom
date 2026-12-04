@@ -69,8 +69,45 @@ public class TroopAI : MonoBehaviour
     [Tooltip("Jak daleko od svého Carga smí být bojová jednotka, než se k němu vrátí.")]
     [SerializeField] private float escortFollowDistance = 8f;
 
+    [Header("Průzkum (Scout)")]
+    [Tooltip("Jak blízko krystalu musí jednotka dojít, aby se místo počítalo jako prozkoumané.")]
+    [SerializeField] private float scoutVisitRadius = 8f;
+    [Tooltip("Body pro krystal, u kterého průzkumníci ještě nikdy nebyli.")]
+    [SerializeField] private float scoutNeverVisitedBonus = 1000f;
+    [Tooltip("Body za každou sekundu od poslední návštěvy krystalu. Čím déle tam nikdo nebyl, tím lépe.")]
+    [SerializeField] private float scoutAgeWeight = 1f;
+    [Tooltip("Mínus body za každý metr cesty ke krystalu (skupina prozkoumává postupně, nejdřív blízká místa).")]
+    [SerializeField] private float scoutDistanceWeight = 1f;
+    [Tooltip("Mínus body za každý bod síly nepřítele zapamatovaného u krystalu.")]
+    [SerializeField] private float scoutDangerWeight = 1f;
+    [Tooltip("Mínus body, když ke krystalu už jde jiná naše průzkumná skupina.")]
+    [SerializeField] private float scoutCrowdingPenalty = 300f;
+
+    [Header("Průzkum – reakce ostatních skupin")]
+    [Tooltip("Obrana zaútočí na nepřátelské průzkumníky, jen když se k ní přiblíží blíž než tohle.")]
+    [SerializeField] private float defendScoutDistance = 10f;
+    [Tooltip("Jak dlouho (s) skupina pronásleduje průzkumníky, než to vzdá.")]
+    [SerializeField] private float scoutChaseTime = 6f;
+    [Tooltip("Jak dlouho (s) skupina po vzdání pronásledování průzkumníky ignoruje, aby mohli uniknout.")]
+    [SerializeField] private float scoutIgnoreTime = 15f;
+
     [Header("Reference na skupinu")]
     private TroopGroup group;
+
+    // Stav průzkumu
+    private Resource scoutTarget;
+    private bool scoutMoveOrdered;
+    private int scoutOrderedUnitCount;
+    private float scoutOrderTime;
+
+    // Pronásledování cizích průzkumníků (u obrany a útoku)
+    private TroopGroup chasedScout;
+    private float scoutChaseStartTime;
+    private TroopGroup ignoredScout;
+    private float ignoreScoutUntil;
+
+    /// <summary>Krystal, ke kterému průzkumná skupina právě jde (nebo null).</summary>
+    public Resource ScoutTarget { get { return scoutTarget; } }
 
     // Stav chytrého sběru
     private Resource harvestTarget;
@@ -141,6 +178,15 @@ public class TroopAI : MonoBehaviour
             group.State = TroopGroupState.Patrolling;
     }
 
+    /// <summary>Spustí průzkum – skupina si sama vybere první krystal.</summary>
+    public void BeginScout()
+    {
+        scoutTarget = null;
+        scoutMoveOrdered = false;
+        if (group != null)
+            group.State = TroopGroupState.Scouting;
+    }
+
     #endregion
 
 
@@ -162,6 +208,14 @@ public class TroopAI : MonoBehaviour
         {
             float enemyStrength = EstimateCombatStrength(attacker.Units);
             HandleHarvestAttacked(GetGroupCenter(attacker), enemyStrength, $"skupina {attacker.GroupId}", attacker, null);
+            return;
+        }
+
+        // Průzkumníci nebojují – utíkají
+        if (group.Task == TroopGroupTask.Scout)
+        {
+            float attackerStrength = EstimateCombatStrength(attacker.Units);
+            HandleScoutAttacked(GetGroupCenter(attacker), attackerStrength, $"skupina {attacker.GroupId}");
             return;
         }
 
@@ -228,6 +282,14 @@ public class TroopAI : MonoBehaviour
             return;
         }
 
+        // Průzkumníci nebojují – utíkají
+        if (group.Task == TroopGroupTask.Scout)
+        {
+            float towerStrength = EstimateBuildingStrength(attacker);
+            HandleScoutAttacked(attacker.transform.position, towerStrength, $"budova {attacker.Type}");
+            return;
+        }
+
         if (group.State == TroopGroupState.Attacking)
         {
             bool anyAttacking = false;
@@ -281,6 +343,7 @@ public class TroopAI : MonoBehaviour
 
         if (group.Task == TroopGroupTask.Defend)
         {
+            UpdateScoutChase();
             ScanForAttackers(false);
 
             if (group.State == TroopGroupState.Idle)
@@ -293,6 +356,9 @@ public class TroopAI : MonoBehaviour
 
         else if (group.Task == TroopGroupTask.Attack)
         {
+            // 0. Průzkumníky nehoníme donekonečna, ať mohou utéct.
+            UpdateScoutChase();
+
             // 1. Nepřátelské jednotky mají přednost.
             ScanForAttackers(true);
 
@@ -316,28 +382,28 @@ public class TroopAI : MonoBehaviour
                 {
                     foreach (Troop troop in group.Units)
                     {
-                        if (troop != null &&
-                            troop.GetComponent<GenericAttacker>() != null &&
-                            !troop.hasTarget())
+                        if (troop == null || troop.GetComponent<GenericAttacker>() == null) continue;
+                        if (group.TargetGroup == null || group.TargetGroup.Units.Count == 0) continue;
+
+                        // Jednotka už bojuje – jen ať nehoní nepřítele mimo dosah, když má jiného u sebe
+                        if (troop.hasTarget())
                         {
-                            Debug.Log($"[TroopAI] Group {group.GroupId} has a unit {troop.name} without a target, returning it to attack objective");
-
-                            if (group.TargetGroup != null && group.TargetGroup.Units.Count > 0)
-                            {
-                                Troop attackTroop = group.TargetGroup.Units[
-                                    UnityEngine.Random.Range(0, group.TargetGroup.Units.Count)
-                                ];
-
-                                if (attackTroop == null || attackTroop.Health.Value <= 0)
-                                {
-                                    Debug.Log("[TroopAI] jednotka náhodně přiřazená je neplatná");
-                                    continue;
-                                }
-
-                                troop.Attack(attackTroop);
-                                troop.MoveTo(attackTroop.gameObject.transform.position);
-                            }
+                            group.RetargetIfTooFar(troop, group.TargetGroup);
+                            continue;
                         }
+
+                        Debug.Log($"[TroopAI] Group {group.GroupId} has a unit {troop.name} without a target, returning it to attack objective");
+
+                        // Náhodně z nepřátel v dosahu, jinak nejbližší
+                        Troop attackTroop = group.PickTargetFor(troop, group.TargetGroup);
+                        if (attackTroop == null)
+                        {
+                            Debug.Log("[TroopAI] pro jednotku není platný cíl");
+                            continue;
+                        }
+
+                        // K cíli jednotku dovede GenericAttacker (a v dosahu ji zastaví)
+                        troop.Attack(attackTroop);
                     }
                 }
 
@@ -377,6 +443,15 @@ public class TroopAI : MonoBehaviour
         else if (group.Task == TroopGroupTask.Patrol)
         {
             UpdatePatrol();
+        }
+
+        // ================================================
+        // PRŮZKUM
+        // ================================================
+
+        else if (group.Task == TroopGroupTask.Scout)
+        {
+            UpdateScout();
         }
     }
 
@@ -451,6 +526,20 @@ public class TroopAI : MonoBehaviour
             {
                 if (enemy == null || enemy.OwnerClientId == group.OwnerClientId)
                     continue;
+
+                // Průzkumníci, které jsme nechali utéct, chvíli ignorujeme
+                if (enemy == ignoredScout && Time.time < ignoreScoutUntil)
+                    continue;
+
+                // Obrana nechává průzkumníky být, dokud nepřijdou moc blízko
+                if (!attackAnyEnemy && enemy.Task == TroopGroupTask.Scout)
+                {
+                    if (!IsGroupNear(enemy, defendScoutDistance)) continue;
+
+                    Debug.Log($"[TroopAI] Obrana skupiny {group.GroupId} útočí na blízké průzkumníky {enemy.GroupId}");
+                    if (group.State != TroopGroupState.Attacking) group.AttackGroup(enemy);
+                    return true;
+                }
 
                 if (!attackAnyEnemy && enemy.Task != TroopGroupTask.Attack)
                     continue;
@@ -1040,6 +1129,9 @@ public class TroopAI : MonoBehaviour
         Vector3 basePosition = center;
         if (core != null) basePosition = core.transform.position;
 
+        // Hráč zadal bod těžby – nejvíc body dostane surovina nejblíž tomuto bodu
+        if (group.HasHarvestPoints) basePosition = group.HarvestPoint;
+
         float myStrength = EstimateCombatStrength(group.Units);
 
         Resource best = null;
@@ -1076,8 +1168,8 @@ public class TroopAI : MonoBehaviour
         int amount = Mathf.Min(resource.CoriumAmount.Value, maxCountedAmount);
         score += amount * amountWeight;
 
-        // 2. Blízkost k základně
-        score -= FlatDistance(position, basePosition) * baseDistanceWeight;
+        // 2. Blízkost k základně (nebo k bodu těžby, když ho hráč zadal)
+        score -=FlatDistance(position, basePosition) * baseDistanceWeight;
 
         // 3. Jak daleko musí skupina jít
         score -= FlatDistance(position, groupCenter) * travelDistanceWeight;
@@ -1184,7 +1276,9 @@ public class TroopAI : MonoBehaviour
     // - Fázi drží pole harvestDelivering (false = těžba, true = vykládání).
     // - Těžba: nezaplněná Carga těží, plná zastaví (StopAndWait) a čekají na ostatní.
     // - Až jsou plná všechna (nebo není co těžit a něco vezeme), jede celá skupina
-    //   vyložit do JEDNÉ společné budovy (FindDepositTarget podle středu skupiny).
+    //   vyložit do JEDNÉ společné budovy (FindDepositTarget podle bodu vykládání
+    //   z TroopGroup.DepositPoint, a když ho hráč nezadal, podle středu skupiny).
+    // - Suroviny se hledají u TroopGroup.HarvestPoint (když ho hráč zadal), jinak u Core.
     // - Prázdná Carga čekají, až vyloží všechna, pak jede celá skupina zpátky těžit.
     // - Bojové jednotky jen doprovází Carga (UpdateEscorts), takže jedou s nimi.
     // - Sklady coria jsou Core a Storage. Vykládá se do nejbližšího skladu s volným místem.
@@ -1464,7 +1558,7 @@ public class TroopAI : MonoBehaviour
     private void UpdateDelivering(List<Cargo> cargos, IReadOnlyList<Building> buildings)
     {
         // Jedna budova pro celou skupinu, ať jede spolu
-        Building depositTarget = FindDepositTarget(buildings, Center());
+        Building depositTarget = FindDepositTarget(buildings, GetDepositSearchPoint());
 
         if (depositTarget == null)
         {
@@ -1499,6 +1593,14 @@ public class TroopAI : MonoBehaviour
             SetHarvestState(TroopGroupState.Depositing);
         else
             SetHarvestState(TroopGroupState.Returning);
+    }
+
+
+    // Odkud se hledá budova na vykládání: bod vykládání od hráče, jinak střed skupiny.
+    private Vector3 GetDepositSearchPoint()
+    {
+        if (group.HasHarvestPoints) return group.DepositPoint;
+        return Center();
     }
 
 
@@ -2019,22 +2121,30 @@ public class TroopAI : MonoBehaviour
 
         foreach (Troop troop in group.Units)
         {
-            if (troop == null || troop.GetComponent<GenericAttacker>() == null || troop.hasTarget())
+            if (troop == null || troop.GetComponent<GenericAttacker>() == null)
                 continue;
+
+            // Jednotka už bojuje – jen ať nehoní nepřítele mimo dosah, když má jiného u sebe
+            if (troop.hasTarget())
+            {
+                if (group.TargetGroup != null) group.RetargetIfTooFar(troop, group.TargetGroup);
+                continue;
+            }
 
             // Nejdřív nepřátelské jednotky, potom budova
             if (group.TargetGroup != null && group.TargetGroup.Units.Count > 0)
             {
-                Troop enemy = group.TargetGroup.Units[UnityEngine.Random.Range(0, group.TargetGroup.Units.Count)];
-                if (enemy == null || enemy.Health.Value <= 0) continue;
+                // Náhodně z nepřátel v dosahu, jinak nejbližší
+                Troop enemy = group.PickTargetFor(troop, group.TargetGroup);
+                if (enemy == null) continue;
 
+                // K cíli jednotku dovede GenericAttacker (a v dosahu ji zastaví)
                 troop.Attack(enemy);
-                troop.MoveTo(enemy.transform.position);
             }
             else if (group.TargetBuilding != null && group.TargetBuilding.Health.Value > 0)
             {
+                // K cíli jednotku dovede GenericAttacker (a v dosahu ji zastaví)
                 troop.Attack(group.TargetBuilding);
-                troop.MoveTo(group.TargetBuilding.transform.position);
             }
         }
 
@@ -2124,6 +2234,371 @@ public class TroopAI : MonoBehaviour
 
         if (count == 0) return otherGroup.transform.position;
         return center / count;
+    }
+
+    #endregion
+
+
+    #region Průzkum (Scout)
+
+    // POZNÁMKA PRO DALŠÍ ÚPRAVY:
+    // Průzkumná skupina obchází krystaly (Corium) po celé mapě.
+    // - Čas návštěvy každého krystalu si pamatuje ResourceManager (MarkScouted), sdílí ho všechny skupiny hráče.
+    // - Další krystal vybírá podle skóre: dlouho nenavštívený / nikdy nenavštívený, blízko, bez nepřítele.
+    // - Průzkumníci nikdy nebojují. Když je někdo napadne nebo uvidí lovce (útok, hlídka, věž v dostřelu), utečou.
+    // - Viděné nepřátele zapisují do paměti nebezpečí, takže z toho mají užitek i sběrači.
+
+    /// <summary>
+    /// Rozhodovací strom průzkumu. Jde se odshora dolů:
+    /// 1. utíkáme → jen řešíme útěk,
+    /// 2. rozhlédneme se a před lovci utečeme,
+    /// 3. zapíšeme navštívené krystaly,
+    /// 4. vybereme další krystal a jdeme k němu.
+    /// </summary>
+    private void UpdateScout()
+    {
+        ResourceManager resourceManager = GetResourceManager();
+        if (resourceManager == null) return;
+
+        // 1. Útěk
+        if (group.State == TroopGroupState.Fleeing)
+        {
+            UpdateScoutFlee();
+            return;
+        }
+
+        // Jakýkoli jiný stav (např. po doplnění jednotek) vrátíme do průzkumu
+        if (group.State != TroopGroupState.Scouting)
+        {
+            group.State = TroopGroupState.Scouting;
+            scoutMoveOrdered = false;
+        }
+
+        // 2. Zapsat viděné nepřátele a před lovci utéct
+        if (ScanHarvestThreats(resourceManager) <= 0f)
+            ClearSafeDangers(resourceManager);
+
+        Vector3 threatPosition;
+        if (FindScoutThreat(out threatPosition))
+        {
+            Debug.Log($"[TroopAI] Průzkumníci skupiny {group.GroupId} vidí nepřítele, utíkají");
+            StartScoutFlee(threatPosition);
+            return;
+        }
+
+        // 3. Krystaly, u kterých právě jsme, jsou prozkoumané
+        MarkVisitedCrystals(resourceManager);
+
+        // 4. Došli jsme k cíli (nebo se zasekli) – vybrat další krystal
+        bool needNewTarget = scoutTarget == null;
+
+        if (scoutTarget != null && IsAnyUnitNear(scoutTarget.transform.position, scoutVisitRadius))
+            needNewTarget = true;
+
+        if (scoutTarget != null && scoutMoveOrdered && AllUnitsStopped(scoutOrderTime))
+        {
+            // Ke krystalu se nedá dojít – bereme ho jako navštívený, ať se tam skupina pořád nevrací
+            resourceManager.MarkScouted(scoutTarget);
+            needNewTarget = true;
+        }
+
+        if (needNewTarget)
+        {
+            scoutTarget = ChooseScoutTarget(resourceManager);
+            scoutMoveOrdered = false;
+
+            if (scoutTarget != null)
+                Debug.Log($"[TroopAI] Průzkumníci skupiny {group.GroupId} jdou ke krystalu {scoutTarget.name}");
+        }
+
+        if (scoutTarget == null) return;
+
+        // Rozkaz k pohybu dáme znovu i tehdy, když do skupiny přibyla jednotka
+        if (!scoutMoveOrdered || scoutOrderedUnitCount != group.Units.Count)
+            OrderScoutMove(scoutTarget.transform.position);
+    }
+
+
+    // Pošle všechny jednotky ke krystalu ve formaci.
+    private void OrderScoutMove(Vector3 point)
+    {
+        int count = group.Units.Count;
+
+        for (int i = 0; i < count; i++)
+        {
+            Troop troop = group.Units[i];
+            if (troop != null) troop.RequestMove(point, i, count);
+        }
+
+        scoutMoveOrdered = true;
+        scoutOrderedUnitCount = count;
+        scoutOrderTime = Time.time;
+    }
+
+
+    // Všechny krystaly blízko některé naší jednotky označí jako navštívené.
+    private void MarkVisitedCrystals(ResourceManager resourceManager)
+    {
+        foreach (Troop unit in group.Units)
+        {
+            if (unit == null) continue;
+
+            foreach (Corium crystal in unit.Scan<Corium>(TroopScanType.Coria))
+            {
+                if (crystal == null) continue;
+
+                if (FlatDistance(unit.transform.position, crystal.transform.position) <= scoutVisitRadius)
+                    resourceManager.MarkScouted(crystal);
+            }
+        }
+    }
+
+
+    /// <summary>Spočítá skóre všech krystalů a vrátí ten, kam se má jít. Může vrátit null.</summary>
+    private Resource ChooseScoutTarget(ResourceManager resourceManager)
+    {
+        Vector3 center = Center();
+
+        Resource best = null;
+        float bestScore = float.MinValue;
+
+        foreach (Resource resource in resourceManager.Resources)
+        {
+            // Zajímají nás jen krystaly, šrot ne
+            Corium crystal = resource as Corium;
+            if (crystal == null) continue;
+
+            // Krystal, u kterého právě stojíme, nevybíráme znovu
+            if (IsAnyUnitNear(crystal.transform.position, scoutVisitRadius)) continue;
+
+            float score = ScoreScoutTarget(crystal, resourceManager, center);
+
+            if (score > bestScore)
+            {
+                bestScore = score;
+                best = crystal;
+            }
+        }
+
+        return best;
+    }
+
+
+    /// <summary>
+    /// Skóre jednoho krystalu pro průzkum. Čím víc, tím lepší.
+    /// Každý řádek je jedna podmínka, nové podmínky se přidávají jako další řádky.
+    /// </summary>
+    private float ScoreScoutTarget(Resource crystal, ResourceManager resourceManager, Vector3 groupCenter)
+    {
+        Vector3 position = crystal.transform.position;
+        float score = 0f;
+
+        // 1. Jak dlouho tam nikdo nebyl
+        float lastVisit = resourceManager.GetScoutVisitTime(crystal);
+        if (lastVisit < 0f)
+            score += scoutNeverVisitedBonus;
+        else
+            score += (Time.time - lastVisit) * scoutAgeWeight;
+
+        // 2. Jak daleko musí skupina jít
+        score -= FlatDistance(position, groupCenter) * scoutDistanceWeight;
+
+        // 3. Zapamatovaný nepřítel u krystalu – vyhýbáme se mu
+        score -= resourceManager.GetDangerStrengthNear(position) * scoutDangerWeight;
+
+        // 4. Tam už jde jiná naše průzkumná skupina
+        if (IsOtherScoutGoingTo(crystal))
+            score -= scoutCrowdingPenalty;
+
+        return score;
+    }
+
+
+    // True, když ke krystalu už jde jiná naše průzkumná skupina.
+    private bool IsOtherScoutGoingTo(Resource crystal)
+    {
+        if (group.Owner == null) return false;
+
+        foreach (TroopGroup other in group.Owner.MyGroups)
+        {
+            if (other == null || other == group || other.AI == null) continue;
+            if (other.Task != TroopGroupTask.Scout) continue;
+
+            if (other.AI.ScoutTarget == crystal)
+                return true;
+        }
+
+        return false;
+    }
+
+
+    /// <summary>
+    /// Hledá nepřítele, před kterým mají průzkumníci utéct:
+    /// skupinu, která loví (útok, hlídka nebo právě bojuje), nebo věž, která na nás dostřelí.
+    /// </summary>
+    private bool FindScoutThreat(out Vector3 threatPosition)
+    {
+        threatPosition = Vector3.zero;
+
+        foreach (Troop unit in group.Units)
+        {
+            if (unit == null) continue;
+
+            // Nepřátelské skupiny
+            foreach (TroopGroup enemy in unit.ScanTroopGroups())
+            {
+                if (enemy == null || enemy.OwnerClientId == group.OwnerClientId || enemy.Units.Count == 0)
+                    continue;
+
+                // Obrana a sběrači nás nechají být – těm se jen vyhýbáme výběrem cíle
+                bool hunting = enemy.Task == TroopGroupTask.Attack ||
+                               enemy.Task == TroopGroupTask.Patrol ||
+                               enemy.State == TroopGroupState.Attacking;
+                if (!hunting) continue;
+
+                if (EstimateCombatStrength(enemy.Units) <= 0f) continue;
+
+                threatPosition = GetGroupCenter(enemy);
+                return true;
+            }
+
+            // Nepřátelské věže, které na nás dostřelí
+            foreach (Building building in unit.Scan<Building>(TroopScanType.Building))
+            {
+                if (!IsDangerousBuilding(building)) continue;
+
+                Vector3 buildingPosition = building.transform.position;
+                if (!IsAnyUnitNear(buildingPosition, building.AttackRange + towerSafetyMargin)) continue;
+
+                threatPosition = buildingPosition;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+
+    /// <summary>Na průzkumníky někdo zaútočil – zapíšeme nebezpečí a utíkáme.</summary>
+    private void HandleScoutAttacked(Vector3 threatPosition, float enemyStrength, string source)
+    {
+        ResourceManager resourceManager = GetResourceManager();
+        if (resourceManager != null)
+            resourceManager.ReportDanger(threatPosition, enemyStrength, source);
+
+        // Už utíkáme
+        if (group.State == TroopGroupState.Fleeing) return;
+
+        Debug.Log($"[TroopAI] Průzkumníci skupiny {group.GroupId} napadeni ({source}), utíkají");
+        StartScoutFlee(threatPosition);
+    }
+
+
+    /// <summary>Zastaví průzkum a pošle skupinu do bezpečí (stejně jako sběrače).</summary>
+    private void StartScoutFlee(Vector3 threatPosition)
+    {
+        foreach (Troop troop in group.Units)
+        {
+            if (troop != null) troop.StopCurrentTask();
+        }
+
+        group.attackingBuilding = false;
+        group.respondingToAttack = false;
+        group.State = TroopGroupState.Fleeing;
+
+        // Po útěku se cíl vybere znovu – zapamatované nebezpečí sníží skóre krystalů u nepřítele
+        scoutTarget = null;
+        scoutMoveOrdered = false;
+
+        fleePoint = GetHarvestFleePoint(threatPosition);
+        OrderFleeMove(fleePoint);
+
+        Debug.Log($"[TroopAI] Průzkumníci skupiny {group.GroupId} utíkají na {fleePoint}");
+    }
+
+
+    /// <summary>Skupina utíká. Když dojde do bezpečí a nikdo ji neloví, pokračuje v průzkumu.</summary>
+    private void UpdateScoutFlee()
+    {
+        bool arrived = FlatDistance(Center(), fleePoint) <= fleeArriveRadius;
+        bool stopped = AllUnitsStopped(fleeOrderTime);
+
+        if (!arrived && !stopped)
+        {
+            // Rozkaz znovu jen když do skupiny přibyla jednotka
+            if (fleeOrderedUnitCount != group.Units.Count)
+                OrderFleeMove(fleePoint);
+            return;
+        }
+
+        // Nepřítel je pořád blízko – utíkáme dál od něj
+        Vector3 threatPosition;
+        if (FindScoutThreat(out threatPosition))
+        {
+            StartScoutFlee(threatPosition);
+            return;
+        }
+
+        Debug.Log($"[TroopAI] Průzkumníci skupiny {group.GroupId} jsou v bezpečí, pokračují v průzkumu");
+        group.State = TroopGroupState.Scouting;
+        scoutTarget = null;
+        scoutMoveOrdered = false;
+    }
+
+
+    /// <summary>
+    /// Obrana a útok honí nepřátelské průzkumníky jen omezenou dobu.
+    /// Pak boj vzdají a průzkumníky chvíli ignorují, aby mohli uniknout.
+    /// </summary>
+    private void UpdateScoutChase()
+    {
+        TroopGroup target = group.TargetGroup;
+
+        // Nehoníme průzkumníky – nic nesledujeme
+        if (group.State != TroopGroupState.Attacking || target == null || target.Task != TroopGroupTask.Scout)
+        {
+            chasedScout = null;
+            return;
+        }
+
+        // Pronásledování právě začalo
+        if (chasedScout != target)
+        {
+            chasedScout = target;
+            scoutChaseStartTime = Time.time;
+            return;
+        }
+
+        if (Time.time < scoutChaseStartTime + scoutChaseTime) return;
+
+        Debug.Log($"[TroopAI] Skupina {group.GroupId} přestává honit průzkumníky {target.GroupId}");
+
+        ignoredScout = target;
+        ignoreScoutUntil = Time.time + scoutIgnoreTime;
+        chasedScout = null;
+
+        foreach (Troop troop in group.Units)
+        {
+            if (troop != null) troop.StopCurrentTask();
+        }
+
+        group.ClearTargetGroup();
+        group.attackingBuilding = false;
+        group.respondingToAttack = false;
+        group.State = TroopGroupState.Idle;
+    }
+
+
+    // True, když je některá jednotka cizí skupiny blíž než radius k některé naší jednotce.
+    private bool IsGroupNear(TroopGroup otherGroup, float radius)
+    {
+        foreach (Troop troop in otherGroup.Units)
+        {
+            if (troop != null && IsAnyUnitNear(troop.transform.position, radius))
+                return true;
+        }
+
+        return false;
     }
 
     #endregion
