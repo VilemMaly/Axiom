@@ -127,6 +127,7 @@ MonoBehaviour:
   AttackSpeed: 0
   AttackCooldown: 0
   SightRange: 14
+  SelectionScale: 5
   CanAttackAir: 0
   IsPowerSource: 0
   IsEnergyConsumer: 0
@@ -136,12 +137,19 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   visibilityMap: {fileID: 7049473851328460369}
+  BuildingObstacle: {fileID: 0}
+  visibilityScanInterval: 0.25
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   StoredCorium:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  CoriumInStorage:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0

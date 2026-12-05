@@ -78,7 +78,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 3729421117
+  GlobalObjectIdHash: 2121915754
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -118,6 +118,7 @@ MonoBehaviour:
   AttackSpeed: 0
   AttackCooldown: 0
   SightRange: 20
+  SelectionScale: 5
   CanAttackAir: 0
   IsPowerSource: 0
   IsEnergyConsumer: 1
@@ -128,13 +129,18 @@ MonoBehaviour:
     m_InternalValue: 0
   visibilityMap: {fileID: 2492959586197776692}
   BuildingObstacle: {fileID: 0}
-  troopVisibilityScanInterval: 0.25
+  visibilityScanInterval: 0.25
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   StoredCorium:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  CoriumInStorage:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0

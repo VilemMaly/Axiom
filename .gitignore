@@ -28,6 +28,13 @@
 /Assets/RTS_Scifi_game_assets/**/*
 !/Assets/RTS_Scifi_game_assets/**/
 !**/*.meta
+# ...a navíc soubory, které upravujeme v Unity (prefaby, materiály, animace).
+# Modely (.FBX), textury (.tga/.png), zvuky (.wav) a terény zůstávají ignorované.
+!/Assets/RTS_Scifi_game_assets/**/*.prefab
+!/Assets/RTS_Scifi_game_assets/**/*.mat
+!/Assets/RTS_Scifi_game_assets/**/*.controller
+!/Assets/RTS_Scifi_game_assets/**/*.overrideController
+!/Assets/RTS_Scifi_game_assets/**/*.anim
 
 # By default unity supports Blender asset imports, *.blend1 blender files do not need to be commited to version control.
 *.blend1

@@ -6,6 +6,7 @@ using UnityEngine.SceneManagement;
 public class GameSpawner : NetworkBehaviour
 {
     private bool gameEnding;
+    private bool isQuitting;
 
     public GameObject playerPrefab;
 
@@ -28,6 +29,10 @@ public class GameSpawner : NetworkBehaviour
         // the view - no separate camera-jump logic needed.
         Debug.Log($"[GameSpawner] Subscribing to minimap click event on {name}.");
         MinimapClickUI.OnMinimapClicked += HandleMinimapClicked;
+
+        // Odhlašuje se až v OnDestroy - OnNetworkDespawn proběhne dřív,
+        // než se síť úplně vypne, a návrat do menu bychom propásli.
+        NetworkManager.Singleton.OnClientStopped += HandleClientStopped;
 
         if(NetworkManager.Singleton.LocalClientId == 0)
         {
@@ -135,6 +140,52 @@ public class GameSpawner : NetworkBehaviour
             return;
 
         gameEnding = true;
-        networkManager.SceneManager.LoadScene("Menu", LoadSceneMode.Single);
+        Debug.Log($"[GameSpawner] Hráč {lostPlayerId} prohrál, ukončuji hru.");
+
+        // Síť vypneme. Klienti se tím odpojí a každý (i host) si pak
+        // v HandleClientStopped sám načte menu.
+        networkManager.Shutdown();
+    }
+
+    /// <summary>
+    /// Zavolá se, když se na tomto počítači vypne síť (konec hry nebo odpojení od hosta).
+    /// Smaže starý NetworkManager a načte menu, aby šla založit nová hra.
+    /// </summary>
+    private void HandleClientStopped(bool wasHost)
+    {
+        NetworkManager networkManager = NetworkManager.Singleton;
+        if (networkManager != null)
+        {
+            networkManager.OnClientStopped -= HandleClientStopped;
+        }
+
+        // Při zavírání hry / konci Play módu už menu nenačítáme
+        if (isQuitting) return;
+
+        Debug.Log("[GameSpawner] Síť vypnuta, vracím se do menu.");
+
+        // Scéna Menu má vlastní NetworkManager. Ten starý je v DontDestroyOnLoad,
+        // takže by po načtení menu existovaly dva a nová hra by nešla založit.
+        if (networkManager != null)
+        {
+            Destroy(networkManager.gameObject);
+        }
+
+        // Obyčejné načtení scény - síť už neběží, Netcode SceneManager použít nejde
+        SceneManager.LoadScene("Menu", LoadSceneMode.Single);
+    }
+
+    private void OnApplicationQuit()
+    {
+        isQuitting = true;
+    }
+
+    public override void OnDestroy()
+    {
+        if (NetworkManager.Singleton != null)
+        {
+            NetworkManager.Singleton.OnClientStopped -= HandleClientStopped;
+        }
+        base.OnDestroy();
     }
 }

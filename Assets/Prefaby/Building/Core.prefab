@@ -238,6 +238,7 @@ MonoBehaviour:
   AttackSpeed: 0
   AttackCooldown: 0
   SightRange: 18
+  SelectionScale: 5
   CanAttackAir: 0
   IsPowerSource: 1
   IsEnergyConsumer: 1
@@ -248,13 +249,18 @@ MonoBehaviour:
     m_InternalValue: 0
   visibilityMap: {fileID: 5706781422011511502}
   BuildingObstacle: {fileID: 0}
-  troopVisibilityScanInterval: 0.25
+  visibilityScanInterval: 0.25
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   StoredCorium:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  CoriumInStorage:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -271,6 +277,8 @@ MonoBehaviour:
     m_InternalValue: 0
   scrapDropped: 0
   scrapPrefab: {fileID: 6350479522769530736, guid: 314f79f2d8b6e034585b1de58ebf6da2, type: 3}
+  coriumCapacity: 1000
+  startingCorium: 1000
 --- !u!208 &4603724425796577237
 NavMeshObstacle:
   m_ObjectHideFlags: 0
