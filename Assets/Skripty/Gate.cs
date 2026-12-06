@@ -103,8 +103,8 @@ public class Gate : Building
             if (troop == null) continue;
 
             // Kontrola vlastnictví – brána se otevírá jen pro jednotky
-            // patřící stejnému hráči (OwnerClientId z Netcode)
-            if (troop.OwnerClientId == OwnerClientId)
+            // patřící stejnému týmu
+            if (troop.TeamId.Value == TeamId)
                 return true;
         }
 

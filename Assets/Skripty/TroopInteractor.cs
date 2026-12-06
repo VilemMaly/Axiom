@@ -181,7 +181,7 @@ public class TroopInteractor : NetworkBehaviour
         // activation response. Rebuild its local view from replicated troops.
         foreach (Troop troop in FindObjectsByType<Troop>(FindObjectsSortMode.None))
         {
-            if (troop != null && troop.OwnerClientId == OwnerClientId &&
+            if (troop != null && troop.TeamId.Value == OwnerClientId &&
                 troop.TroopGroupId.Value == groupId && troop.Group == null)
                 group.AddUnit(troop);
         }
@@ -270,6 +270,8 @@ public class TroopInteractor : NetworkBehaviour
     }
     private static TroopGroup FindForeignGroup(Troop member)
     {
+        // Na serveru zná jednotka svou skupinu rovnou (tak se najde i skupina AI)
+        if (member != null && member.Group != null) return member.Group;
         if (member == null || NetworkManager.Singleton == null || !NetworkManager.Singleton.ConnectedClients.TryGetValue(member.OwnerClientId, out NetworkClient client) || client.PlayerObject == null) return null;
         TroopInteractor interactor = client.PlayerObject.GetComponent<TroopInteractor>();
         return interactor != null ? interactor.FindGroupById(member.TroopGroupId.Value) : null;

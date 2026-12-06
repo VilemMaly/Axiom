@@ -16,6 +16,9 @@ public class UpgradeDefinition : ScriptableObject
 
     [SerializeField] private Sprite icon;
 
+    [Tooltip("Volitelný 3D model. Když je vyplněný, inspektor ukáže místo ikony otáčející se model.")]
+    [SerializeField] private GameObject previewPrefab;
+
     [Header("Target")]
     [SerializeField] private UpgradeTargetType targetType;
 
@@ -43,6 +46,7 @@ public class UpgradeDefinition : ScriptableObject
     public string DisplayName => displayName;
     public string Description => description;
     public Sprite Icon => icon;
+    public GameObject PreviewPrefab => previewPrefab;
 
     public UpgradeTargetType TargetType => targetType;
 

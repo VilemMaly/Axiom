@@ -17,6 +17,7 @@ MonoBehaviour:
   description: "Odemkne obranou v\u011B\u017E, kter\xE1 st\u0159\xEDl\xED lasery
     na bl\xEDzk\xE9 c\xEDle"
   icon: {fileID: 21300000, guid: d553bc3ce6db84046a855ccf2ac8dc1f, type: 3}
+  previewPrefab: {fileID: 1000012981881222, guid: 31922648aba906a4f94a42f69f5fb36c, type: 3}
   coriumCost: 100
   researchTime: 30
   energyPerSecond: 5

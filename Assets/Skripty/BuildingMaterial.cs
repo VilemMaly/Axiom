@@ -19,7 +19,20 @@ public class BuildingMaterial : NetworkBehaviour
 
     public override void OnNetworkSpawn()
     {
-        ApplyMaterial(IsOwner, (int)OwnerClientId);
+        Building building = GetComponent<Building>();
+        if (building != null && building.IsAi)
+        {
+            // AI budova je vždy zelená (host ji sice vlastní, ale není jeho)
+            ApplyMaterial(false, 0);
+            return;
+        }
+
+        // Barvu nesmíme brát podle ID vlastníka – host má ID 0, a to je
+        // v přepínači zelená (AI). Každý nepřítel-hráč je proto červený (ID 1).
+        if (IsOwner)
+            ApplyMaterial(true, (int)OwnerClientId);
+        else
+            ApplyMaterial(false, 1);
     }
 
     void Start()

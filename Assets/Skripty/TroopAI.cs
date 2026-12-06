@@ -488,7 +488,7 @@ public class TroopAI : MonoBehaviour
             foreach (Building building in troop.Scan<Building>(TroopScanType.Building))
             {
                 if (building == null ||
-                    building.OwnerClientId == group.OwnerClientId ||
+                    building.TeamId == group.TeamId ||
                     building.Health.Value <= 0)
                     continue;
 
@@ -524,7 +524,7 @@ public class TroopAI : MonoBehaviour
 
             foreach (TroopGroup enemy in unit.ScanTroopGroups())
             {
-                if (enemy == null || enemy.OwnerClientId == group.OwnerClientId)
+                if (enemy == null || enemy.TeamId == group.TeamId)
                     continue;
 
                 // Průzkumníci, které jsme nechali utéct, chvíli ignorujeme
@@ -683,6 +683,9 @@ public class TroopAI : MonoBehaviour
     // Vyhledá šrot v okolí jednotek a zaregistruje ho do správce surovin.
     private void scanForScrap()
     {
+        // AI skupina nemá hráče ani správce surovin
+        if (group.Owner == null) return;
+
         foreach (Troop troop in group.Units)
         {
             foreach (Resource resource in troop.Scan<Resource>(TroopScanType.Scrap))
@@ -887,7 +890,7 @@ public class TroopAI : MonoBehaviour
             // Nepřátelské skupiny
             foreach (TroopGroup enemy in unit.ScanTroopGroups())
             {
-                if (enemy == null || enemy.OwnerClientId == group.OwnerClientId || enemy.Units.Count == 0)
+                if (enemy == null || enemy.TeamId == group.TeamId || enemy.Units.Count == 0)
                     continue;
                 if (countedGroups.Contains(enemy)) continue;
                 countedGroups.Add(enemy);
@@ -944,7 +947,7 @@ public class TroopAI : MonoBehaviour
     private bool IsDangerousBuilding(Building building)
     {
         if (building == null) return false;
-        if (building.OwnerClientId == group.OwnerClientId) return false;
+        if (building.TeamId == group.TeamId) return false;
         if (building.Health.Value <= 0 || building.Damage <= 0) return false;
         if (!building.IsConstructionComplete.Value) return false;
         return building.GetComponent<GenericAttacker>() != null;
@@ -1248,7 +1251,7 @@ public class TroopAI : MonoBehaviour
 
         foreach (Building building in group.Owner.BuildingInteractor.MyBuildings)
         {
-            if (building == null || building.OwnerClientId != group.OwnerClientId) continue;
+            if (building == null || building.TeamId != group.TeamId) continue;
             if (building.Type != Building.BuildingType.Core) continue;
 
             Core core = building as Core;
@@ -1617,7 +1620,7 @@ public class TroopAI : MonoBehaviour
         foreach (Building building in buildings)
         {
             if (building == null ||
-                building.OwnerClientId != group.OwnerClientId ||
+                building.TeamId != group.TeamId ||
                 building.MissingCorium <= 0)
                 continue;
 
@@ -1636,7 +1639,7 @@ public class TroopAI : MonoBehaviour
         foreach (Building building in buildings)
         {
             if (building == null ||
-                building.OwnerClientId != group.OwnerClientId ||
+                building.TeamId != group.TeamId ||
                 !building.CanStoreCorium() ||
                 building.GetFreeCoriumSpace() <= 0)
                 continue;
@@ -1700,7 +1703,7 @@ public class TroopAI : MonoBehaviour
         foreach (Building building in buildings)
         {
             if (building == null ||
-                building.OwnerClientId != group.OwnerClientId ||
+                building.TeamId != group.TeamId ||
                 !building.CanStoreCorium() ||
                 building.CoriumInStorage.Value <= 0)
                 continue;
@@ -1815,7 +1818,7 @@ public class TroopAI : MonoBehaviour
         foreach (Building building in buildings)
         {
             if (building == null) continue;
-            if (building.OwnerClientId != group.OwnerClientId) continue;
+            if (building.TeamId != group.TeamId) continue;
 
             if (building.MissingCorium > 0)
                 return true;
@@ -2038,7 +2041,7 @@ public class TroopAI : MonoBehaviour
 
             foreach (TroopGroup enemy in unit.ScanTroopGroups())
             {
-                if (enemy == null || enemy.OwnerClientId == group.OwnerClientId || enemy.Units.Count == 0)
+                if (enemy == null || enemy.TeamId == group.TeamId || enemy.Units.Count == 0)
                     continue;
 
                 // Nepřítele daleko od trasy ignorujeme, jinak by ho hlídka honila přes celou mapu.
@@ -2078,7 +2081,7 @@ public class TroopAI : MonoBehaviour
             foreach (Building building in troop.Scan<Building>(TroopScanType.Building))
             {
                 if (building == null ||
-                    building.OwnerClientId == group.OwnerClientId ||
+                    building.TeamId == group.TeamId ||
                     building.Health.Value <= 0)
                     continue;
 
@@ -2447,7 +2450,7 @@ public class TroopAI : MonoBehaviour
             // Nepřátelské skupiny
             foreach (TroopGroup enemy in unit.ScanTroopGroups())
             {
-                if (enemy == null || enemy.OwnerClientId == group.OwnerClientId || enemy.Units.Count == 0)
+                if (enemy == null || enemy.TeamId == group.TeamId || enemy.Units.Count == 0)
                     continue;
 
                 // Obrana a sběrači nás nechají být – těm se jen vyhýbáme výběrem cíle

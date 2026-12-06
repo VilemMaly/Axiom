@@ -409,6 +409,7 @@ public class TroopSpawner : NetworkBehaviour
         troop.groupSpriteIndex = spriteIndex;
         troop.GroupSlotIndex.Value = spriteIndex;
         troop.TroopGroupId.Value = groupId;
+        troop.TeamId.Value = ownerClientId;
         netObj.SpawnWithOwnership(ownerClientId);
         return troop;
     }

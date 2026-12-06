@@ -65,10 +65,17 @@ public class MainUI : NetworkBehaviour
 
     private void OnExitPerformed(InputAction.CallbackContext context)
     {
-        if (isResearchVisible)
+        PauseMenu pauseMenu = GetComponent<PauseMenu>();
+
+        // Esc nejdřív zavře otevřený panel, až pak otevře menu
+        if (pauseMenu != null && pauseMenu.IsOpen)
+            pauseMenu.Close();
+        else if (isResearchVisible)
             ToggleResearchVisibility();
         else if (MapOn || TroopOn || BuildingOn)
             SetActiveTab(null);
+        else if (pauseMenu != null)
+            pauseMenu.Open();
     }
 
     private void Update()

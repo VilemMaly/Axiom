@@ -1,0 +1,379 @@
+using System.Collections.Generic;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
+
+// Co má skupina AI dělat po spawnu
+public enum AiTask
+{
+    Patrol,
+    Defend,
+    Attack,
+    Stand
+}
+
+/// <summary>Budova, kterou AI postaví na začátku hry.</summary>
+[System.Serializable]
+public class AiBuildingEntry
+{
+    [Tooltip("Prefab budovy (např. Core nebo RoboFactory).")]
+    public GameObject prefab;
+    [Tooltip("Prázdný objekt ve scéně – na jeho místě se budova na začátku hry postaví.")]
+    public Transform spawnPoint;
+}
+
+/// <summary>
+/// AI hráč na mapě. Na serveru postaví své budovy, spawne jednotky, dá je do vlastní
+/// skupiny a nastaví jí rozkaz (hlídka, obrana, útok nebo stání na místě).
+/// Mrtvé jednotky znovu vyrobí ve své budově (dokud ji má) a vrátí je do stejné skupiny.
+/// Když hráč zničí všechny budovy AI, je AI vyřazena.
+/// Jednotky i budovy vlastní server, ale patří do týmu teamId – proto je hráči berou jako nepřítele.
+/// </summary>
+public class AIPlayer : NetworkBehaviour
+{
+    [Header("Tým")]
+    [Tooltip("Číslo týmu AI. Musí být jiné než ID hráčů (0, 1, 2...), proto třeba 100. " +
+             "AI se stejným číslem jsou spojenci.")]
+    [SerializeField] private ulong teamId = 100;
+
+    [Header("Budovy")]
+    [Tooltip("Budovy, které AI postaví na začátku hry. V budově, která umí danou jednotku vyrábět, " +
+             "se doplňují mrtvé jednotky. Když hráč zničí všechny, AI je vyřazena.")]
+    [SerializeField] private List<AiBuildingEntry> buildings = new List<AiBuildingEntry>();
+
+    [Header("Jednotky")]
+    [Tooltip("Typ jednotky. Prefab se vezme ze seznamu v TroopSpawneru na prefabu hráče.")]
+    [SerializeField] private TroopType troopType = TroopType.Mouse;
+    [Tooltip("Kolik jednotek se spawne.")]
+    [SerializeField, Min(1)] private int troopCount = 1;
+    [Tooltip("Jak daleko od sebe se jednotky při spawnu postaví.")]
+    [SerializeField] private float spawnSpacing = 2f;
+
+    [Header("Doplňování jednotek")]
+    [Tooltip("Za kolik sekund budova vyrobí jednu mrtvou jednotku znovu.")]
+    [SerializeField, Min(0f)] private float refillTime = 10f;
+
+    [Header("Rozkaz")]
+    [Tooltip("Patrol = chodí mezi body A a B. Defend / Attack = brání / útočí u bodu B. Stand = stojí na místě.")]
+    [SerializeField] private AiTask task = AiTask.Patrol;
+    [Tooltip("Bod A – odkud hlídka vychází.")]
+    [SerializeField] private Transform pointA;
+    [Tooltip("Bod B – kam hlídka jde (u Defend a Attack je to cíl).")]
+    [SerializeField] private Transform pointB;
+
+    private TroopGroup group;
+
+    // Budovy, které AI postavila (jen na serveru)
+    private readonly List<Building> myBuildings = new List<Building>();
+    // Vyřazená AI už nic nedělá
+    private bool isDefeated;
+
+    // Výroba jedné chybějící jednotky
+    private bool isProducing;
+    private float productionDoneTime;
+
+    public override void OnNetworkSpawn()
+    {
+        if (!IsServer) return;
+
+        SpawnBuildings();
+        CreateGroup();
+        SpawnTroops();
+        GiveOrder();
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (group != null) group.UnitDespawned -= OnUnitDied;
+    }
+
+    private void Update()
+    {
+        if (!IsServer || !IsSpawned || isDefeated || group == null) return;
+
+        if (AreAllBuildingsDestroyed())
+        {
+            Defeat();
+            return;
+        }
+
+        UpdateRefill();
+    }
+
+    // ============================================================
+    //  Budovy
+    // ============================================================
+
+    /// <summary>
+    /// Postaví budovy AI na jejich místech. Budovy jsou hned dostavěné.
+    /// </summary>
+    private void SpawnBuildings()
+    {
+        foreach (AiBuildingEntry entry in buildings)
+        {
+            if (entry == null || entry.prefab == null || entry.spawnPoint == null)
+            {
+                Debug.LogWarning($"[AIPlayer] {name} má v seznamu budov prázdnou položku (chybí prefab nebo místo).");
+                continue;
+            }
+
+            SpawnBuilding(entry.prefab, entry.spawnPoint);
+        }
+    }
+
+    private void SpawnBuilding(GameObject prefab, Transform spawnPoint)
+    {
+        GameObject instance = Instantiate(prefab, spawnPoint.position, spawnPoint.rotation);
+        Building building = instance.GetComponent<Building>();
+        if (building == null)
+        {
+            Debug.LogWarning($"[AIPlayer] Prefab {prefab.name} nemá komponentu Building.");
+            Destroy(instance);
+            return;
+        }
+
+        // Tým a dostavění nastavit PŘED spawnem, ať je klienti dostanou hned
+        building.AiTeamId.Value = teamId;
+        building.StoredCorium.Value = building.RequiredCorium;
+
+        // Obyčejný Spawn = vlastní ho server
+        instance.GetComponent<NetworkObject>().Spawn();
+        myBuildings.Add(building);
+        Debug.Log($"[AIPlayer] {name} postavil budovu {building.Type} pro tým {teamId}");
+    }
+
+    /// <summary>
+    /// Zničil hráč všechny budovy AI? AI bez budov v seznamu se vyřadit nedá.
+    /// </summary>
+    private bool AreAllBuildingsDestroyed()
+    {
+        if (myBuildings.Count == 0) return false;
+
+        foreach (Building building in myBuildings)
+        {
+            // Zničená budova se despawne a Unity ji pak hlásí jako null
+            if (building != null && building.IsSpawned) return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// AI přišla o všechny budovy – je vyřazena a zmizí i její zbylé jednotky.
+    /// </summary>
+    private void Defeat()
+    {
+        isDefeated = true;
+        Debug.Log($"[AIPlayer] {name} (tým {teamId}) přišel o všechny budovy a je vyřazen.");
+
+        // Kopie seznamu – despawn jednotky ji ze skupiny odebere
+        List<Troop> troops = new List<Troop>(group.Units);
+        foreach (Troop troop in troops)
+        {
+            if (troop != null && troop.IsSpawned) troop.NetworkObject.Despawn();
+        }
+        group.MissingUnits.Clear();
+    }
+
+    /// <summary>
+    /// Najde postavenou budovu AI, která umí vyrábět daný typ jednotky.
+    /// </summary>
+    private Building FindFactoryFor(TroopType type)
+    {
+        foreach (Building building in myBuildings)
+        {
+            if (building == null || !building.IsSpawned) continue;
+            if (!building.IsConstructionComplete.Value) continue;
+
+            BuildingSpawner spawner = building.GetComponent<BuildingSpawner>();
+            if (spawner != null && spawner.CanSpawn(type)) return building;
+        }
+        return null;
+    }
+
+    // ============================================================
+    //  Jednotky
+    // ============================================================
+
+    /// <summary>
+    /// Vytvoří skupinu AI (jen na serveru – AI rozhoduje jen server).
+    /// </summary>
+    private void CreateGroup()
+    {
+        GameObject groupObject = new GameObject($"AiGroup_{name}");
+        groupObject.transform.SetParent(transform, false);
+        group = groupObject.AddComponent<TroopGroup>();
+        // NetworkObjectId je unikátní, takže se ID skupin dvou AI nepomíchají
+        group.SetAiTeam(teamId, (int)NetworkObjectId);
+        // Skupina AI nemá hráče, takže si mrtvé jednotky musíme zapamatovat sami
+        group.UnitDespawned += OnUnitDied;
+    }
+
+    private void SpawnTroops()
+    {
+        GameObject prefab = FindTroopPrefab(troopType);
+        if (prefab == null)
+        {
+            Debug.LogWarning($"[AIPlayer] Nenašel jsem prefab jednotky {troopType}. Je v seznamu TroopSpawneru na prefabu hráče?");
+            return;
+        }
+
+        for (int i = 0; i < troopCount; i++)
+        {
+            // Jednotky vedle sebe v řadě, ať nestojí jedna v druhé
+            Vector3 position = transform.position + transform.right * i * spawnSpacing;
+            SpawnTroop(prefab, position, i);
+        }
+        Debug.Log($"[AIPlayer] {name} spawnul {troopCount}x {troopType} pro tým {teamId}");
+    }
+
+    private Troop SpawnTroop(GameObject prefab, Vector3 position, int slotIndex)
+    {
+        // Posunout bod na NavMesh, jinak by se jednotka nemohla hýbat
+        NavMeshHit hit;
+        if (NavMesh.SamplePosition(position, out hit, 10f, NavMesh.AllAreas))
+            position = hit.position;
+
+        GameObject instance = Instantiate(prefab, position, transform.rotation);
+        Troop troop = instance.GetComponent<Troop>();
+
+        // Tým a skupinu nastavit PŘED spawnem, ať je klienti dostanou hned
+        troop.TeamId.Value = teamId;
+        troop.TroopGroupId.Value = group.GroupId;
+        troop.GroupSlotIndex.Value = slotIndex;
+        troop.groupSpriteIndex = slotIndex;
+
+        // Obyčejný Spawn = vlastní ho server
+        instance.GetComponent<NetworkObject>().Spawn();
+        group.AddUnit(troop);
+        return troop;
+    }
+
+    /// <summary>
+    /// Jednotka ze skupiny zemřela – zapamatujeme si ji, aby se dala znovu vyrobit.
+    /// </summary>
+    private void OnUnitDied(Troop troop)
+    {
+        if (isDefeated || troop == null) return;
+        group.AddMissingUnit(troop.Type, troop.groupSpriteIndex);
+    }
+
+    /// <summary>
+    /// Vyrábí chybějící jednotky jednu po druhé. Výroba běží jen, když má AI
+    /// budovu, která danou jednotku umí. Hotová jednotka jde do stejné skupiny
+    /// a stejného slotu, takže pokračuje v rozkazu skupiny (např. v hlídce).
+    /// </summary>
+    private void UpdateRefill()
+    {
+        if (group.MissingUnits.Count == 0) return;
+
+        MissingUnit missing = group.MissingUnits[0];
+        Building factory = FindFactoryFor(missing.Type);
+        if (factory == null)
+        {
+            // Budova chybí – výroba se zruší a začne znovu, až nějaká bude
+            isProducing = false;
+            return;
+        }
+
+        if (!isProducing)
+        {
+            isProducing = true;
+            productionDoneTime = Time.time + refillTime;
+            Debug.Log($"[AIPlayer] {name} začíná v budově {factory.Type} vyrábět {missing.Type} (slot {missing.SlotIndex})");
+            return;
+        }
+
+        if (Time.time < productionDoneTime) return;
+
+        isProducing = false;
+        SpawnRefilledTroop(missing, factory);
+    }
+
+    private void SpawnRefilledTroop(MissingUnit missing, Building factory)
+    {
+        GameObject prefab = FindTroopPrefab(missing.Type);
+        if (prefab == null)
+        {
+            Debug.LogWarning($"[AIPlayer] Nenašel jsem prefab jednotky {missing.Type}, nemůžu ji doplnit.");
+            group.RemoveMissingUnit(missing.SlotIndex);
+            return;
+        }
+
+        // Jednotka vyjede z výstupu budovy (spawnPoint), jinak ze středu budovy
+        Vector3 position = factory.transform.position;
+        BuildingSpawner spawner = factory.GetComponent<BuildingSpawner>();
+        if (spawner != null && spawner.spawnPoint != null) position = spawner.spawnPoint.position;
+
+        // AddUnit uvnitř SpawnTroop slot zase odebere ze seznamu chybějících
+        Troop troop = SpawnTroop(prefab, position, missing.SlotIndex);
+        Debug.Log($"[AIPlayer] {name} doplnil {missing.Type} do skupiny {group.GroupId}, slot {missing.SlotIndex}");
+
+        // Hlídku si nová jednotka najde sama (TroopAI), u obrany a útoku ji pošleme k bodu B
+        if ((task == AiTask.Defend || task == AiTask.Attack) && pointB != null)
+            group.MoveUnit(troop, pointB.position);
+    }
+
+    /// <summary>
+    /// Prefab jednotky se bere z TroopSpawneru na prefabu hráče,
+    /// takže se seznam jednotek nemusí vyplňovat dvakrát.
+    /// </summary>
+    private GameObject FindTroopPrefab(TroopType type)
+    {
+        GameSpawner gameSpawner = FindFirstObjectByType<GameSpawner>();
+        if (gameSpawner == null || gameSpawner.playerPrefab == null) return null;
+
+        TroopSpawner troopSpawner = gameSpawner.playerPrefab.GetComponent<TroopSpawner>();
+        if (troopSpawner == null) return null;
+
+        Troop troop = troopSpawner.GetTroopPrefab(type);
+        if (troop == null) return null;
+        return troop.gameObject;
+    }
+
+    /// <summary>
+    /// Nastaví skupině rozkaz stejně, jako by ho zadal hráč.
+    /// </summary>
+    private void GiveOrder()
+    {
+        if (group.Units.Count == 0) return;
+
+        if (task == AiTask.Stand) return;
+
+        if (pointB == null)
+        {
+            Debug.LogWarning($"[AIPlayer] {name} nemá nastavený bod B, jednotky budou stát.");
+            return;
+        }
+
+        if (task == AiTask.Patrol)
+        {
+            Vector3 start = transform.position;
+            if (pointA != null) start = pointA.position;
+            group.SetPatrol(start, pointB.position);
+        }
+        else if (task == AiTask.Defend)
+        {
+            group.SetTask(TroopGroupTask.Defend, pointB.position);
+        }
+        else if (task == AiTask.Attack)
+        {
+            group.SetTask(TroopGroupTask.Attack, pointB.position);
+        }
+    }
+
+    // Čára mezi body A a B v editoru, ať je vidět trasa hlídky, a místa budov
+    private void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.green;
+        Gizmos.DrawWireSphere(transform.position, 1f);
+        if (pointA != null && pointB != null)
+            Gizmos.DrawLine(pointA.position, pointB.position);
+
+        Gizmos.color = Color.yellow;
+        foreach (AiBuildingEntry entry in buildings)
+        {
+            if (entry != null && entry.spawnPoint != null)
+                Gizmos.DrawWireCube(entry.spawnPoint.position, Vector3.one * 3f);
+        }
+    }
+}

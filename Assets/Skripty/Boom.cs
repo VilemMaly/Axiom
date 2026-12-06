@@ -101,7 +101,7 @@ public class Boom : NetworkBehaviour
         ExplodeInternal(GetExplosionPosition(source), null);
     }
 
-    /// <summary>Výbuch na pozici GameObjectu, ignoruje jednotky a budovy hráče ignoreClientId.</summary>
+    /// <summary>Výbuch na pozici GameObjectu, ignoruje jednotky a budovy týmu ignoreClientId.</summary>
     public void Explode(GameObject source, ulong ignoreClientId)
     {
         if (source == null) return;
@@ -119,7 +119,7 @@ public class Boom : NetworkBehaviour
         ExplodeInternal(center, null);
     }
 
-    /// <summary>Výbuch na dané pozici, ignoruje jednotky a budovy hráče ignoreClientId.</summary>
+    /// <summary>Výbuch na dané pozici, ignoruje jednotky a budovy týmu ignoreClientId.</summary>
     public void Explode(Vector3 center, ulong ignoreClientId)
     {
         ExplodeInternal(center, ignoreClientId);
@@ -150,7 +150,7 @@ public class Boom : NetworkBehaviour
 
             Troop troop = scanResults[i].GetComponentInParent<Troop>();
             if (troop == null || TroopsHit.Contains(troop)) continue;
-            if (ignoreClientId.HasValue && troop.OwnerClientId == ignoreClientId.Value) continue;
+            if (ignoreClientId.HasValue && troop.TeamId.Value == ignoreClientId.Value) continue;
 
             TroopsHit.Add(troop);
         }
@@ -163,7 +163,7 @@ public class Boom : NetworkBehaviour
 
             Building building = scanResults[i].GetComponentInParent<Building>();
             if (building == null || BuildingsHit.Contains(building)) continue;
-            if (ignoreClientId.HasValue && building.OwnerClientId == ignoreClientId.Value) continue;
+            if (ignoreClientId.HasValue && building.TeamId == ignoreClientId.Value) continue;
 
             BuildingsHit.Add(building);
         }

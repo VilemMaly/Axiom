@@ -31,7 +31,7 @@ public class RocketAttacker : GenericAttacker
         Debug.Log("[Rocket Attacker] Rocket exploze");
         boom.maxDamage = rocketTroop.Damage;
         boom.setExplosionPosition(targetComponent.transform);
-        boom.Explode(gameObject, OwnerClientId);
+        boom.Explode(gameObject, rocketTroop.TeamId.Value);
 
         PlayAttackEffect(target, fireSpeed);
     }

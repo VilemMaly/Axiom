@@ -138,6 +138,9 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     public int MaxTroopAmount;
     public TroopGroup Group { get; internal set; }
     public NetworkVariable<int> TroopGroupId = new(-1, writePerm: NetworkVariableWritePermission.Server);
+    // Tým jednotky. Hráčova jednotka má tým = ID hráče, AI jednotka má vlastní číslo (např. 100).
+    // Podle týmu se pozná přítel a nepřítel (OwnerClientId nestačí – AI jednotky vlastní server = host).
+    public NetworkVariable<ulong> TeamId = new(ulong.MaxValue, writePerm: NetworkVariableWritePermission.Server);
     // Slot ve skupině (index v UI). Klient ho potřebuje znát kvůli UI a doplňování jednotek.
     public NetworkVariable<int> GroupSlotIndex = new(-1, writePerm: NetworkVariableWritePermission.Server);
 
@@ -160,6 +163,24 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     private float nextPositionSync;
     private float stoppingDistance = 5f;
 
+    /// <summary>
+    /// Patří jednotka AI hráči? (AI jednotku vlastní server, ale má jiný tým než vlastník)
+    /// </summary>
+    public bool IsAi
+    {
+        get { return TeamId.Value != OwnerClientId; }
+    }
+
+    /// <summary>
+    /// Je to jednotka hráče, který sedí u TOHOTO počítače? Používá se pro zobrazení
+    /// (barva, mlha války, výběr). IsOwner nestačí – host "vlastní" i AI jednotky.
+    /// </summary>
+    public bool IsMine()
+    {
+        if (NetworkManager.Singleton == null) return false;
+        return TeamId.Value == NetworkManager.Singleton.LocalClientId;
+    }
+
     public virtual void StopCurrentTask()
     {
         if (!IsServer) return;
@@ -170,7 +191,7 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     /// <summary>Explicit combat API used by TroopAI after group target assignment.</summary>
     public void Attack(Troop target)
     {
-        if (!IsServer || target == null || target.OwnerClientId == OwnerClientId || target.Health.Value <= 0) return;
+        if (!IsServer || target == null || target.TeamId.Value == TeamId.Value || target.Health.Value <= 0) return;
         if(GetComponent<GenericAttacker>() != null)
         {
             if(GetComponent<GenericAttacker>().SetCommandedTargetServer(target) == true)
@@ -182,7 +203,7 @@ public abstract class Troop : NetworkBehaviour, IDamageable
 
     public void Attack(Building target)
     {
-        if (!IsServer || target == null || target.OwnerClientId == OwnerClientId || target.Health.Value <= 0) return;
+        if (!IsServer || target == null || target.TeamId == TeamId.Value || target.Health.Value <= 0) return;
         if(GetComponent<GenericAttacker>() != null)
         {
             if(GetComponent<GenericAttacker>().SetCommandedTargetServer(target) == true)
@@ -247,11 +268,15 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         // Na klientovi se slot musí převzít ze serveru, jinak by byl vždy 0
         if (!IsServer) groupSpriteIndex = GroupSlotIndex.Value;
 
+        // Pojistka: když tým nikdo nenastavil, jednotka patří týmu svého vlastníka
+        if (IsServer && TeamId.Value == ulong.MaxValue) TeamId.Value = OwnerClientId;
+
         AllTroops.Add(this);
 
         currentVisibility.gameObject.transform.localScale =
             new Vector3(SightRange/2, SightRange/2, SightRange/2);
-        if (!IsOwner)
+        // Odhalovat mlhu smí jen moje jednotky (ne AI jednotky, které host technicky vlastní)
+        if (!IsMine())
         {
             Destroy(currentVisibility);
         }
@@ -266,13 +291,17 @@ public abstract class Troop : NetworkBehaviour, IDamageable
 
         // Boost půjde na klientovi i server zvlášť, protože se stejně pravděpodobně bude kontrolovat vzdálenost při výstřelu rychlost atd
         // takže i kdyby si klient dal upgrade svůj tak by nefungoval
-        NetworkManager.Singleton.ConnectedClients[OwnerClientId]
+        // AI nemá hráčský objekt, takže nemá ani vylepšení
+        if (!IsAi)
+        {
+            NetworkManager.Singleton.ConnectedClients[OwnerClientId]
                 .PlayerObject.GetComponent<TechResolver>().AddBoost(this);
-            
+        }
 
         IsOperational = true;
 
-        if (IsOwner || IsServer)
+        // AI jednotku si do skupiny přidá AiPlayer sám, hráčská skupina to není
+        if ((IsOwner || IsServer) && !IsAi)
         {
             TroopInteractor interactor =
                 NetworkManager.Singleton.ConnectedClients[OwnerClientId]
@@ -296,12 +325,16 @@ public abstract class Troop : NetworkBehaviour, IDamageable
 
         // Nepřátelská jednotka se zobrazí jen když ji vidíme (i pro hráče připojené později)
         isVisible.OnValueChanged += OnIsVisibleChanged;
-        if (!IsOwner)
+        if (!IsMine())
             SetVisibilityLocally(isVisible.Value);
 
         Agent = GetComponent<NavMeshAgent>();
         Agent.enabled = true;
-        Agent.isStopped = combatMovementPaused;
+        // isStopped jde nastavit jen agentovi na NavMeshi. Klient, který se připojí,
+        // dostane už existující (např. AI) jednotky dřív, než je agent na NavMeshi –
+        // bez téhle podmínky Unity hodí chybu a editor se pozastaví (Error Pause).
+        if (Agent.isOnNavMesh)
+            Agent.isStopped = combatMovementPaused;
         if(GetComponent<GenericAttacker>() != null)
         {
             Agent.stoppingDistance = (AttackRange - 0.1f) / 2.0f;
@@ -758,13 +791,13 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     {
         foreach (Troop troop in AllTroops)
         {
-            if (troop == null || troop.OwnerClientId == OwnerClientId) continue;
+            if (troop == null || troop.TeamId.Value == TeamId.Value) continue;
             if (troop.CanSeePosition(transform.position)) return true;
         }
 
         foreach (Building building in Building.AllBuildings)
         {
-            if (building == null || building.OwnerClientId == OwnerClientId) continue;
+            if (building == null || building.TeamId == TeamId.Value) continue;
             if (building.CanSeePosition(transform.position)) return true;
         }
 
@@ -783,7 +816,7 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     private void OnIsVisibleChanged(bool previousValue, bool newValue)
     {
         // Svoje jednotky vidím vždycky
-        if (IsOwner) return;
+        if (IsMine()) return;
         SetVisibilityLocally(newValue);
     }
 

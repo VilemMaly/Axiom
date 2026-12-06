@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TMPro;
 using Unity.VisualScripting;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.UI;
 
 public class Inspector : MonoBehaviour
@@ -18,10 +19,46 @@ public class Inspector : MonoBehaviour
     [SerializeField] private TMP_Text costText;
     [SerializeField] private GameObject InspectorPanel;
 
+    [Header("Další informace (nepovinné)")]
+    [Tooltip("Panel s dalšími informacemi. Schová se, když v něm není vidět žádný text (např. u suroviny).")]
+    [SerializeField] private GameObject extraInfoPanel;
+    [Tooltip("Komu objekt patří (vaše / nepřítel). Pole, která nepřiřadíš, se prostě nepoužijí. Když text nemá co ukázat, jeho objekt se schová.")]
+    [SerializeField] private TMP_Text ownerText;
+    [Tooltip("Co objekt dělá (těží, staví, ve výstavbě, bez energie...).")]
+    [SerializeField] private TMP_Text stateText;
+    [Tooltip("Na koho jednotka nebo věž útočí.")]
+    [SerializeField] private TMP_Text targetText;
+    [Tooltip("Poškození jednoho útoku.")]
+    [SerializeField] private TMP_Text damageText;
+    [Tooltip("Dosah útoku.")]
+    [SerializeField] private TMP_Text rangeText;
+    [Tooltip("Kolik útoků za sekundu.")]
+    [SerializeField] private TMP_Text attackSpeedText;
+    [Tooltip("Dohled (jak daleko objekt odhaluje mlhu).")]
+    [SerializeField] private TMP_Text sightText;
+    [Tooltip("Rychlost pohybu jednotky.")]
+    [SerializeField] private TMP_Text speedText;
+    [Tooltip("Rychlost těžby a oprav (Cargo).")]
+    [SerializeField] private TMP_Text workText;
+    [Tooltip("Kolik krystalů veze Cargo.")]
+    [SerializeField] private TMP_Text cargoText;
+    [Tooltip("Kolik krystalů je ve skladu (Core, Storage).")]
+    [SerializeField] private TMP_Text storageText;
+
+    [Header("Výroba jednotek (budovy s BuildingSpawner)")]
+    [Tooltip("Co budova vyrábí, kolik procent a fronta.")]
+    [SerializeField] private TMP_Text productionText;
+    [Tooltip("Ikona jednotky, která se vyrábí (bere se z InspectorData).")]
+    [SerializeField] private Image productionIcon;
+    [Tooltip("Ukazatel postupu výroby – Image s Image Type = Filled.")]
+    [SerializeField] private Image productionProgress;
+
     [Header("Barvy statistik")]
     [SerializeField] private Color red = Color.red;
     [SerializeField] private Color neutral = Color.white;
     [SerializeField] private Color green = Color.green;
+    [Tooltip("Barva pro probíhající činnost (výstavba, výroba, jde k cíli).")]
+    [SerializeField] private Color highlight = Color.yellow;
 
     [Header("Dostupná data")]
     [SerializeField] private List<InspectorData> inspectorData = new List<InspectorData>();
@@ -69,6 +106,29 @@ public class Inspector : MonoBehaviour
     private void LateUpdate()
     {
         UpdateUnitSelection();
+        UpdateExtraInfoPanel();
+    }
+
+    /// <summary>
+    /// Ukáže panel s dalšími informacemi, jen když v něm je aspoň jeden viditelný text.
+    /// </summary>
+    private void UpdateExtraInfoPanel()
+    {
+        if (extraInfoPanel == null) return;
+
+        bool anyVisible = IsTextVisible(ownerText) || IsTextVisible(stateText) || IsTextVisible(targetText)
+            || IsTextVisible(damageText) || IsTextVisible(rangeText) || IsTextVisible(attackSpeedText)
+            || IsTextVisible(sightText) || IsTextVisible(speedText) || IsTextVisible(workText)
+            || IsTextVisible(cargoText) || IsTextVisible(storageText) || IsTextVisible(productionText);
+
+        if (extraInfoPanel.activeSelf != anyVisible)
+            extraInfoPanel.SetActive(anyVisible);
+    }
+
+    // Je text přiřazený a zapnutý?
+    private bool IsTextVisible(TMP_Text text)
+    {
+        return text != null && text.gameObject.activeSelf;
     }
 
     /// <summary>
@@ -149,8 +209,9 @@ public class Inspector : MonoBehaviour
         SetText(coriumText, string.Empty, neutral);
         SetText(energyText, string.Empty, neutral);
         InspectorPanel.SetActive(true);
-        InspectorData data = inspectorData.Find(item =>
-            item != null && item.Troop && item.TroopType == troop.Type);
+        ClearExtraTexts();
+        ShowTroopStats(troop);
+        InspectorData data = FindTroopData(troop.Type);
         bool found = ShowInspectorData(data);
 
         // Kroužek ukážeme, i když k jednotce chybí popisek
@@ -170,8 +231,9 @@ public class Inspector : MonoBehaviour
         selectedTroop = null;
         selectedResource = null;
 
-        InspectorData data = inspectorData.Find(item =>
-            item != null && item.Budova && item.BuildingType == building.Type);
+        ClearExtraTexts();
+        ShowBuildingStats(building);
+        InspectorData data = FindBuildingData(building.Type);
         int coriumNet = building.CoriumProduction - building.CoriumConsumption;
         int energyNet = building.EnergyProduction - building.EnergyConsumption;
         SetText(coriumText, $"{coriumNet:+#;-#;0} corium/sec", coriumNet > 0 ? green : coriumNet < 0 ? red : neutral);
@@ -201,6 +263,7 @@ public class Inspector : MonoBehaviour
         SetText(healthText, string.Empty, neutral);
         SetText(energyText, string.Empty, neutral);
         SetText(costText, string.Empty, neutral);
+        ClearExtraTexts();
 
         InspectorData data = FindResourceData(resource.Type);
         bool found = ShowInspectorData(data);
@@ -359,6 +422,7 @@ public class Inspector : MonoBehaviour
         SetText(coriumText, string.Empty, neutral);
         SetText(energyText, string.Empty, neutral);
         SetText(costText, string.Empty, neutral);
+        ClearExtraTexts();
         InspectorPanel.SetActive(false);
     }
 
@@ -387,12 +451,445 @@ public class Inspector : MonoBehaviour
         SetText(healthText, $"{health} / {maxHealth}", health >= maxHealth && maxHealth > 0 ? green : red);
         SetText(costText, cost.ToString(), neutral);
 
+        // Živé informace (stav, cíl, náklad, výroba) se mění každý snímek
+        if (selectedTroop != null)
+            UpdateTroopLive(selectedTroop);
+        else
+            UpdateBuildingLive(selectedBuilding);
+    }
+
+    // ------------------------------------------------------------------
+    // HLEDÁNÍ POPISKŮ
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Najde v seznamu popisek pro daný typ jednotky (nebo null).
+    /// </summary>
+    private InspectorData FindTroopData(TroopType type)
+    {
+        for (int i = 0; i < inspectorData.Count; i++)
+        {
+            InspectorData item = inspectorData[i];
+            if (item != null && item.Troop && item.TroopType == type)
+                return item;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Najde v seznamu popisek pro daný typ budovy (nebo null).
+    /// </summary>
+    private InspectorData FindBuildingData(Building.BuildingType type)
+    {
+        for (int i = 0; i < inspectorData.Count; i++)
+        {
+            InspectorData item = inspectorData[i];
+            if (item != null && item.Budova && item.BuildingType == type)
+                return item;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Hezké jméno jednotky nebo budovy (z InspectorData), jinak název typu.
+    /// </summary>
+    private string GetObjectName(Component target)
+    {
+        Troop troop = target as Troop;
+        if (troop != null)
+        {
+            InspectorData data = FindTroopData(troop.Type);
+            if (data != null && !string.IsNullOrEmpty(data.DisplayName))
+                return data.DisplayName;
+            return troop.Type.ToString();
+        }
+
+        Building building = target as Building;
+        if (building != null)
+        {
+            InspectorData data = FindBuildingData(building.Type);
+            if (data != null && !string.IsNullOrEmpty(data.DisplayName))
+                return data.DisplayName;
+            return building.Type.ToString();
+        }
+
+        return target.name;
+    }
+
+    // ------------------------------------------------------------------
+    // PEVNÉ STATISTIKY (fungují i pro prefab v menu, který ještě není postavený)
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Vypíše bojové a pohybové statistiky jednotky. Čte jen hodnoty z prefabu, ne ze sítě.
+    /// </summary>
+    private void ShowTroopStats(Troop troop)
+    {
+        if (troop.Damage > 0)
+        {
+            string damage = $"Poškození: {troop.Damage}";
+            if (troop.CanAttackAir)
+                damage = damage + " (i na letce)";
+
+            SetOptionalText(damageText, damage, neutral);
+            SetOptionalText(rangeText, $"Dosah: {troop.AttackRange:0.#}", neutral);
+            SetOptionalText(attackSpeedText, $"Útoky: {troop.AttackSpeed:0.##} /s", neutral);
+        }
+
+        if (troop.SightRange > 0f)
+            SetOptionalText(sightText, $"Dohled: {troop.SightRange:0.#}", neutral);
+
+        NavMeshAgent agent = troop.GetComponent<NavMeshAgent>();
+        if (agent != null)
+        {
+            string speed = $"Rychlost: {agent.speed:0.#}";
+            if (troop.IsAirUnit)
+                speed = speed + " (letec)";
+            SetOptionalText(speedText, speed, neutral);
+        }
+
+        string work = string.Empty;
+        if (troop.HarvestCoriumPerSecond > 0)
+            work = $"Těžba: {troop.HarvestCoriumPerSecond} /s";
+        if (troop.RepairCoriumPerSecond > 0)
+        {
+            if (work != string.Empty)
+                work = work + ", ";
+            work = work + $"Oprava: {troop.RepairCoriumPerSecond} /s";
+        }
+        SetOptionalText(workText, work, neutral);
+    }
+
+    /// <summary>
+    /// Vypíše bojové statistiky budovy (jen u věží, které útočí) a dohled.
+    /// </summary>
+    private void ShowBuildingStats(Building building)
+    {
+        if (building.Damage > 0)
+        {
+            string damage = $"Poškození: {building.Damage}";
+            if (building.CanAttackAir)
+                damage = damage + " (i na letce)";
+
+            SetOptionalText(damageText, damage, neutral);
+            SetOptionalText(rangeText, $"Dosah: {building.AttackRange:0.#}", neutral);
+            // AttackCooldown je u budov počet výstřelů za sekundu (viz GenericAttacker.GetCooldown)
+            SetOptionalText(attackSpeedText, $"Útoky: {building.AttackCooldown:0.##} /s", neutral);
+        }
+
+        if (building.SightRange > 0f)
+            SetOptionalText(sightText, $"Dohled: {building.SightRange:0.#}", neutral);
+    }
+
+    // ------------------------------------------------------------------
+    // ŽIVÉ INFORMACE JEDNOTKY
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Obnoví stav, cíl a náklad jednotky. U prefabu (není ve hře) ukáže jen kapacitu nákladu.
+    /// </summary>
+    private void UpdateTroopLive(Troop troop)
+    {
+        UpdateCargoText(troop);
+
+        if (!troop.IsSpawned)
+            return;
+
+        if (troop.IsMine())
+            SetOptionalText(ownerText, "Vaše jednotka", green);
+        else
+            SetOptionalText(ownerText, "Nepřátelská jednotka", red);
+
+        SetOptionalText(stateText, GetTroopStateName(troop), neutral);
+        UpdateTargetText(troop.gameObject);
+    }
+
+    /// <summary>
+    /// Česky, co jednotka zrovna dělá.
+    /// </summary>
+    private string GetTroopStateName(Troop troop)
+    {
+        Cargo cargo = troop as Cargo;
+        if (cargo != null)
+        {
+            if (cargo.IsBuilding.Value) return "Stav: staví budovu";
+            if (cargo.IsRepairing.Value) return "Stav: opravuje";
+            if (cargo.IsHarvesting.Value) return "Stav: těží";
+            if (cargo.IsDepositing.Value) return "Stav: vykládá";
+        }
+
+        // Stav skupiny zná jen majitel jednotky
+        if (troop.IsMine() && troop.Group != null && troop.Group.State != TroopGroupState.Idle)
+            return "Stav: " + GetGroupStateName(troop.Group.State);
+
+        if (troop.IsMoving)
+            return "Stav: v pohybu";
+
+        return "Stav: nečinná";
+    }
+
+    // Český popisek stavu skupiny (stejné stavy jako v TroopUIController)
+    private string GetGroupStateName(TroopGroupState state)
+    {
+        switch (state)
+        {
+            case TroopGroupState.Attacking: return "útočí";
+            case TroopGroupState.Fleeing: return "utíká";
+            case TroopGroupState.Harvesting: return "těží";
+            case TroopGroupState.Scouting: return "průzkum";
+            case TroopGroupState.Moving: return "přesun";
+            case TroopGroupState.Depositing: return "vykládá";
+            case TroopGroupState.Patrolling: return "hlídkuje";
+            case TroopGroupState.Returning: return "vrací se";
+        }
+        return "nečinná";
+    }
+
+    /// <summary>
+    /// Kolik krystalů veze Cargo. U prefabu jen kapacita.
+    /// </summary>
+    private void UpdateCargoText(Troop troop)
+    {
+        Cargo cargo = troop as Cargo;
+        if (cargo == null || cargo.MaxCargo <= 0)
+        {
+            SetOptionalText(cargoText, string.Empty, neutral);
+            return;
+        }
+
+        if (!cargo.IsSpawned)
+        {
+            SetOptionalText(cargoText, $"Kapacita: {cargo.MaxCargo} krystalů", neutral);
+            return;
+        }
+
+        int amount = cargo.CoriumCargo.Value;
+        Color color = neutral;
+        if (amount >= cargo.MaxCargo)
+            color = green;
+
+        SetOptionalText(cargoText, $"Náklad: {amount} / {cargo.MaxCargo} krystalů", color);
+    }
+
+    /// <summary>
+    /// Na koho objekt útočí (jednotka i věž). Bere synchronizovaný cíl z GenericAttacker.
+    /// </summary>
+    private void UpdateTargetText(GameObject source)
+    {
+        GenericAttacker attacker = source.GetComponent<GenericAttacker>();
+        Component target = null;
+        bool firing = false;
+        if (attacker != null)
+        {
+            target = attacker.GetSyncedTarget();
+            firing = attacker.IsFiringSynced();
+        }
+
+        if (target == null)
+        {
+            SetOptionalText(targetText, string.Empty, neutral);
+            return;
+        }
+
+        string targetName = GetObjectName(target);
+        if (firing)
+            SetOptionalText(targetText, $"Útočí na: {targetName}", red);
+        else
+            SetOptionalText(targetText, $"Míří na: {targetName}", highlight);
+    }
+
+    // ------------------------------------------------------------------
+    // ŽIVÉ INFORMACE BUDOVY
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Obnoví stav, cíl, sklad a výrobu budovy. U prefabu ukáže jen kapacitu skladu.
+    /// </summary>
+    private void UpdateBuildingLive(Building building)
+    {
+        if (!building.IsSpawned)
+        {
+            if (building.GetCoriumCapacity() > 0)
+                SetOptionalText(storageText, $"Kapacita skladu: {building.GetCoriumCapacity()} krystalů", neutral);
+            return;
+        }
+
+        bool mine = building.IsMine();
+        if (mine)
+            SetOptionalText(ownerText, "Vaše budova", green);
+        else
+            SetOptionalText(ownerText, "Nepřátelská budova", red);
+
+        UpdateBuildingState(building);
+        UpdateTargetText(building.gameObject);
+
+        // Sklad a výrobu nepřítele hráč vidět nemá
+        if (mine)
+        {
+            UpdateStorageText(building);
+            UpdateProductionText(building);
+        }
+    }
+
+    /// <summary>
+    /// Ve výstavbě (kolik procent), bez připojení k energii, nebo v provozu.
+    /// </summary>
+    private void UpdateBuildingState(Building building)
+    {
+        if (!building.IsConstructionComplete.Value)
+        {
+            int percent = 0;
+            if (building.RequiredCorium > 0)
+                percent = building.StoredCorium.Value * 100 / building.RequiredCorium;
+
+            SetOptionalText(stateText, $"Ve výstavbě: {percent} %", highlight);
+            return;
+        }
+
+        if (building.IsEnergyConsumer && !building.IsConnected.Value)
+        {
+            SetOptionalText(stateText, "Není připojená k energii", red);
+            return;
+        }
+
+        SetOptionalText(stateText, "V provozu", green);
+    }
+
+    /// <summary>
+    /// Kolik krystalů je ve skladu (jen Core a Storage).
+    /// </summary>
+    private void UpdateStorageText(Building building)
+    {
+        int capacity = building.GetCoriumCapacity();
+        if (capacity <= 0)
+        {
+            SetOptionalText(storageText, string.Empty, neutral);
+            return;
+        }
+
+        int stored = building.CoriumInStorage.Value;
+        Color color = neutral;
+        if (stored >= capacity)
+            color = red;
+
+        SetOptionalText(storageText, $"Sklad: {stored} / {capacity} krystalů", color);
+    }
+
+    /// <summary>
+    /// Co budova vyrábí, kolik procent, kolik je ve frontě a za jak dlouho bude hotovo.
+    /// </summary>
+    private void UpdateProductionText(Building building)
+    {
+        BuildingSpawner spawner = building.GetComponent<BuildingSpawner>();
+        if (spawner == null || !spawner.IsSpawned)
+        {
+            HideProduction();
+            return;
+        }
+
+        int typeNumber = spawner.ProducingTroopType.Value;
+        if (typeNumber < 0)
+        {
+            HideProduction();
+            SetOptionalText(productionText, "Výroba: nic nevyrábí", neutral);
+            return;
+        }
+
+        TroopType troopType = (TroopType)typeNumber;
+        InspectorData data = FindTroopData(troopType);
+        string troopName = troopType.ToString();
+        if (data != null && !string.IsNullOrEmpty(data.DisplayName))
+            troopName = data.DisplayName;
+
+        int total = spawner.ProductionTotal.Value;
+        int remaining = spawner.ProductionRemaining.Value;
+        int percent = 100;
+        if (total > 0)
+            percent = (total - remaining) * 100 / total;
+
+        string text = $"Vyrábí: {troopName} {percent} %";
+
+        int waiting = spawner.QueueCount.Value - 1;
+        if (waiting > 0)
+            text = text + $" (+{waiting} ve frontě)";
+
+        int speed = spawner.ProductionSpeed.Value;
+        if (speed > 0 && remaining > 0)
+        {
+            int seconds = Mathf.CeilToInt((float)remaining / speed);
+            text = text + $"\nHotovo asi za {seconds} s";
+        }
+
+        SetOptionalText(productionText, text, highlight);
+
+        if (productionIcon != null)
+        {
+            Sprite icon = null;
+            if (data != null)
+                icon = data.Icon;
+
+            productionIcon.sprite = icon;
+            productionIcon.enabled = icon != null;
+            productionIcon.gameObject.SetActive(icon != null);
+        }
+
+        if (productionProgress != null)
+        {
+            productionProgress.gameObject.SetActive(true);
+            productionProgress.fillAmount = percent / 100f;
+        }
+    }
+
+    // Schová ikonu a ukazatel výroby
+    private void HideProduction()
+    {
+        if (productionIcon != null)
+            productionIcon.gameObject.SetActive(false);
+
+        if (productionProgress != null)
+            productionProgress.gameObject.SetActive(false);
+    }
+
+    /// <summary>
+    /// Vyprázdní všechna nová (nepovinná) pole – každý typ objektu si pak vyplní jen ta svoje.
+    /// </summary>
+    private void ClearExtraTexts()
+    {
+        SetOptionalText(ownerText, string.Empty, neutral);
+        SetOptionalText(stateText, string.Empty, neutral);
+        SetOptionalText(targetText, string.Empty, neutral);
+        SetOptionalText(damageText, string.Empty, neutral);
+        SetOptionalText(rangeText, string.Empty, neutral);
+        SetOptionalText(attackSpeedText, string.Empty, neutral);
+        SetOptionalText(sightText, string.Empty, neutral);
+        SetOptionalText(speedText, string.Empty, neutral);
+        SetOptionalText(workText, string.Empty, neutral);
+        SetOptionalText(cargoText, string.Empty, neutral);
+        SetOptionalText(storageText, string.Empty, neutral);
+        SetOptionalText(productionText, string.Empty, neutral);
+        HideProduction();
     }
 
     private static void SetText(TMP_Text text, string value, Color color)
     {
         if (text == null)
             return;
+
+        text.text = value;
+        text.color = color;
+    }
+
+    /// <summary>
+    /// Jako SetText, ale prázdný text schová celý objekt – nepoužité řádky pak v panelu nezabírají místo.
+    /// </summary>
+    private static void SetOptionalText(TMP_Text text, string value, Color color)
+    {
+        if (text == null)
+            return;
+
+        bool show = !string.IsNullOrEmpty(value);
+        if (text.gameObject.activeSelf != show)
+            text.gameObject.SetActive(show);
 
         text.text = value;
         text.color = color;

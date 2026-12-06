@@ -85,6 +85,24 @@ public class GenericAttacker : NetworkBehaviour
     public Transform FirePoint => firePoint;
     public Animator AttackAnimator => animator;
 
+    /// <summary>
+    /// Na koho jednotka/budova míří – podle synchronizovaného stavu, takže funguje i na klientovi (inspektor).
+    /// </summary>
+    public Component GetSyncedTarget()
+    {
+        if (!IsSpawned) return null;
+        return GetTargetFromReference(netTarget.Value) as Component;
+    }
+
+    /// <summary>
+    /// Střílí právě na cíl (je v dosahu)? Synchronizovaný stav, funguje i na klientovi.
+    /// </summary>
+    public bool IsFiringSynced()
+    {
+        if (!IsSpawned) return false;
+        return netFiring.Value;
+    }
+
     public bool TryAcquireTargetServer()
     {
         if (!IsServer || sourceTroop != null || !SourceIsAlive())
@@ -164,7 +182,8 @@ public class GenericAttacker : NetworkBehaviour
             return;
 
         // Viditelnost (mlhu války) zná jen klient, proto ji vlastník jednotky hlásí serveru
-        if (IsOwner && sourceTroop != null)
+        // AI jednotky mlhu neřeší (host by hlásil, co vidí on, ne AI)
+        if (IsOwner && sourceTroop != null && !sourceTroop.IsAi)
             ReportTargetVisibility();
 
         // Cíle hledá jen server. Klienti jen přebírají netTarget a netFiring,
@@ -232,7 +251,7 @@ public class GenericAttacker : NetworkBehaviour
             if (hit == null) continue;
             Troop foundTroop = hit.GetComponentInParent<Troop>();
 
-            if (foundTroop != null && foundTroop.OwnerClientId != OwnerClientId)
+            if (foundTroop != null && foundTroop.TeamId.Value != GetMyTeamId())
             {
                 if(foundTroop.IsAirUnit)
                 {
@@ -340,6 +359,16 @@ public class GenericAttacker : NetworkBehaviour
         SetTarget(nearest);
     }
 
+    /// <summary>
+    /// Tým, za který tenhle útočník bojuje (jednotka nebo budova, na které je).
+    /// </summary>
+    private ulong GetMyTeamId()
+    {
+        if (sourceTroop != null) return sourceTroop.TeamId.Value;
+        if (sourceBuilding != null) return sourceBuilding.TeamId;
+        return OwnerClientId;
+    }
+
     protected bool IsValidTarget(IDamageable candidate, bool requireInRange = true)
     {
         Component candidateComponent = candidate as Component;
@@ -354,8 +383,7 @@ public class GenericAttacker : NetworkBehaviour
             
 
         NetworkBehaviour candidateNetworkBehaviour = candidateComponent as NetworkBehaviour;
-        if (candidateNetworkBehaviour != null &&
-            (!candidateNetworkBehaviour.IsSpawned || candidateNetworkBehaviour.OwnerClientId == OwnerClientId))
+        if (candidateNetworkBehaviour != null && !candidateNetworkBehaviour.IsSpawned)
             {
                 Debug.Log("[Generic Attacker] candidate není validní protože není spawned nebo se snaží střelit na vlastní jednotku hráče");
                 return false;
@@ -369,13 +397,13 @@ public class GenericAttacker : NetworkBehaviour
             
 
         if (candidateComponent is Troop troop)
-            return troop.OwnerClientId != OwnerClientId &&
+            return troop.TeamId.Value != GetMyTeamId() &&
                    troop.Health.Value > 0 &&
                    (!troop.IsAirUnit || CanAttackAir());
 
         if (candidateComponent is Building building)
         {
-            return building.OwnerClientId != OwnerClientId &&
+            return building.TeamId != GetMyTeamId() &&
                    building.Health.Value > 0;
         }
 
@@ -685,6 +713,10 @@ public class GenericAttacker : NetworkBehaviour
         NetworkBehaviour targetBehaviour = target as NetworkBehaviour;
         if (targetBehaviour == null || !targetBehaviour.IsSpawned)
             return false;
+
+        // AI nemá svůj počítač s mlhou války – vidí vše, co je v dosahu
+        if (sourceTroop != null && sourceTroop.IsAi)
+            return true;
 
         return ownerSeesTarget && ownerSeesTargetId == targetBehaviour.NetworkObjectId;
     }

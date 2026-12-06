@@ -17,6 +17,9 @@ public class ResearchDefinition : ScriptableObject
 
     [SerializeField] private Sprite icon;
 
+    [Tooltip("Volitelný 3D model. Když je vyplněný, inspektor ukáže místo ikony otáčející se model. Ikona zůstává na tlačítku výzkumu.")]
+    [SerializeField] private GameObject previewPrefab;
+
     [Header("Research Cost")]
     [SerializeField] public int coriumCost = 100;
     [SerializeField] public float researchTime = 30f;
@@ -45,6 +48,7 @@ public class ResearchDefinition : ScriptableObject
     public string DisplayName => displayName;
     public string Description => description;
     public Sprite Icon => icon;
+    public GameObject PreviewPrefab => previewPrefab;
 
     public int CoriumCost => coriumCost;
     public float ResearchTime => researchTime;

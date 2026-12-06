@@ -38,6 +38,16 @@ public class BuildingInteractor : NetworkBehaviour
     private CableManager cableManager;
     public event Action<ulong> lostGame; // zavolá se z core do game spawner a ukončí hru pokud je core zničen nebo nefunkční
 
+    /// <summary>
+    /// Hráč se vzdal – stejné jako zničené jádro, GameSpawner ukončí hru. Volá se jen na serveru.
+    /// </summary>
+    public void Surrender()
+    {
+        if (!IsServer) return;
+        Debug.Log($"[BuildingInteractor] Hráč {OwnerClientId} se vzdal.");
+        lostGame?.Invoke(OwnerClientId);
+    }
+
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {

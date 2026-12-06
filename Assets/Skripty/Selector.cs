@@ -198,7 +198,7 @@ private void FinishBoxSelect(Vector3 point)
 
     foreach (Troop troop in allTroops)
     {
-        if (troop == null || troop.OwnerClientId != myId)
+        if (troop == null || troop.TeamId.Value != myId)
             continue;
 
         Vector3 pos = troop.transform.position;
@@ -416,9 +416,9 @@ private void UpdateInspectorHover()
     }
 
     // Nepřátelské objekty schované v mlze války se nezobrazují
-    if (building != null && !building.IsOwner && !building.isVisible.Value)
+    if (building != null && !building.IsMine() && !building.isVisible.Value)
         building = null;
-    if (troop != null && !troop.IsOwner && !troop.isVisible.Value)
+    if (troop != null && !troop.IsMine() && !troop.isVisible.Value)
         troop = null;
 
     if (building == hoveredBuilding && troop == hoveredTroop && resource == hoveredResource)

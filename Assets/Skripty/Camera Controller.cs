@@ -400,6 +400,11 @@ public class CameraController : NetworkBehaviour
         if (InputManager.StaticClass != null && InputManager.StaticClass.Controls.Player.Zoom.IsPressed()) smerZoomu -= 1f; // menší ortho size = přiblížení
         if (InputManager.StaticClass != null && InputManager.StaticClass.Controls.Player.Unzoom.IsPressed()) smerZoomu += 1f;     // větší ortho size = oddálení
 
+        // Kolečko nad UI (např. mapa výzkumů) nemá zoomovat kameru.
+        if (UnityEngine.EventSystems.EventSystem.current != null &&
+            UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject())
+            smerZoomu = 0f;
+
         if (Mathf.Abs(smerZoomu) > 0.0001f)
         {
             // Násobeno Time.deltaTime -> rychlost zoomu je nezávislá na FPS
@@ -412,6 +417,45 @@ public class CameraController : NetworkBehaviour
             cilovaKamera.orthographicSize,
             cilovaVelikostZoomu,
             1f - Mathf.Exp(-plynulostZoomu * Time.deltaTime));
+    }
+
+    /// <summary>
+    /// Rychlost zoomu kolečkem (nastavuje se v menu Esc).
+    /// </summary>
+    public float GetRychlostZoomu()
+    {
+        return rychlostZoomu;
+    }
+
+    public void SetRychlostZoomu(float hodnota)
+    {
+        rychlostZoomu = hodnota;
+    }
+
+    /// <summary>
+    /// Maximální rychlost pohybu kamery WASD (nastavuje se v menu Esc).
+    /// </summary>
+    public float GetRychlostPohybu()
+    {
+        return maxRychlost;
+    }
+
+    public void SetRychlostPohybu(float hodnota)
+    {
+        maxRychlost = hodnota;
+    }
+
+    /// <summary>
+    /// Citlivost otáčení kamery při držení kolečka (nastavuje se v menu Esc).
+    /// </summary>
+    public float GetCitlivostOtaceni()
+    {
+        return rotationSpeed;
+    }
+
+    public void SetCitlivostOtaceni(float hodnota)
+    {
+        rotationSpeed = hodnota;
     }
 
     private void OnDrawGizmosSelected()

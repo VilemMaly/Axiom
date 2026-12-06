@@ -14,6 +14,9 @@ public class DoctrineDefinition : ScriptableObject
     [SerializeField] private string description;
     [SerializeField] private Sprite icon;
 
+    [Tooltip("Volitelný 3D model. Když je vyplněný, inspektor ukáže místo ikony otáčející se model.")]
+    [SerializeField] private GameObject previewPrefab;
+
     [Header("Doctrine")]
     [SerializeField] public DoctrineType doctrineType;
 
@@ -24,6 +27,7 @@ public class DoctrineDefinition : ScriptableObject
     public string DisplayName => displayName;
     public string Description => description;
     public Sprite Icon => icon;
+    public GameObject PreviewPrefab => previewPrefab;
     public DoctrineType DoctrineType => doctrineType;
     public IReadOnlyList<ResearchDefinition> Researches => researches;
 }

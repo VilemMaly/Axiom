@@ -16,6 +16,7 @@ MonoBehaviour:
   displayName: Mouse
   description: "Odemkne robota se zbran\xED na velikou vzd\xE1lenost"
   icon: {fileID: 21300000, guid: f728d127869892343aa637ab9cdaf9c7, type: 3}
+  previewPrefab: {fileID: 1479743192894400, guid: 71d07891389623648a1210064b7bdcfe, type: 3}
   coriumCost: 100
   researchTime: 30
   energyPerSecond: 5

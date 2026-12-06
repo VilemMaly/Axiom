@@ -66,6 +66,17 @@ public class TroopGroup : MonoBehaviour
     public bool attackingBuilding;
     public bool respondingToAttack;
     public ulong OwnerClientId => owner != null ? owner.OwnerClientId : ulong.MaxValue;
+    // Tým skupiny AI hráče (hráčská skupina má tým podle svého vlastníka)
+    private ulong aiTeamId = ulong.MaxValue;
+    /// <summary>Tým skupiny – podle něj se pozná přítel a nepřítel.</summary>
+    public ulong TeamId
+    {
+        get
+        {
+            if (owner != null) return owner.OwnerClientId;
+            return aiTeamId;
+        }
+    }
     public TroopGroup TargetGroup { get; private set; }
     public TroopAI AI => troopAI;
 
@@ -77,6 +88,12 @@ public class TroopGroup : MonoBehaviour
     }
 
     internal void SetOwner(TroopInteractor interactor) { owner = interactor; }
+    /// <summary>Volá AiPlayer: skupina nepatří žádnému hráči, ale AI týmu.</summary>
+    public void SetAiTeam(ulong teamId, int id)
+    {
+        aiTeamId = teamId;
+        groupId = id;
+    }
     internal void SetGroupId(int id) { groupId = id; }
     public bool AddUnit(Troop troop)
     {
@@ -220,7 +237,7 @@ public class TroopGroup : MonoBehaviour
         List<Troop> result = new List<Troop>();
         if (member == null || member.TroopGroupId.Value < 0) return result;
         foreach (Troop troop in FindObjectsByType<Troop>(FindObjectsSortMode.None))
-            if (troop != null && troop.OwnerClientId == member.OwnerClientId && troop.TroopGroupId.Value == member.TroopGroupId.Value)
+            if (troop != null && troop.TeamId.Value == member.TeamId.Value && troop.TroopGroupId.Value == member.TroopGroupId.Value)
                 result.Add(troop);
         return result;
     }
@@ -432,14 +449,14 @@ public class TroopGroup : MonoBehaviour
     {
         if (candidate == null) return false;
         if (candidate.Health.Value <= 0) return false;
-        if (candidate.OwnerClientId == attacker.OwnerClientId) return false;
+        if (candidate.TeamId.Value == attacker.TeamId.Value) return false;
         if (candidate.IsAirUnit && !attacker.CanAttackAir) return false;
         return true;
     }
 
     private void AttackRandom(Building enemyBuilding)
     {
-        if (enemyBuilding == null || enemyBuilding.OwnerClientId == OwnerClientId) 
+        if (enemyBuilding == null || enemyBuilding.TeamId == TeamId) 
         {
             Debug.Log($"[TroopGroup] Building neexistuje nebo je vlastněn stejným hráčem");
             return;

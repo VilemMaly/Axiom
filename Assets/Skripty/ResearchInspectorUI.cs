@@ -13,6 +13,8 @@ public class ResearchInspectorUI : MonoBehaviour
     [SerializeField] private TMP_Text Name;
     [SerializeField] private TMP_Text Description;
     [SerializeField] private Image iconImage;
+    [Tooltip("Náhled 3D modelu. Když má položka přiřazený prefab, ukáže se místo ikony.")]
+    [SerializeField] private ModelPreview modelPreview;
 
     [Header("Doctrine and requirements")]
     [SerializeField] private TMP_Text doctrineTypeText;
@@ -144,7 +146,8 @@ public class ResearchInspectorUI : MonoBehaviour
         SetCommon(
             $"{doctrine.DisplayName} ({doctrine.DoctrineType})",
             doctrine.Description,
-            doctrine.Icon
+            doctrine.Icon,
+            doctrine.PreviewPrefab
         );
 
         SetText(doctrineTypeText, "");
@@ -198,7 +201,8 @@ public class ResearchInspectorUI : MonoBehaviour
         SetCommon(
             research.DisplayName,
             research.Description,
-            research.Icon
+            research.Icon,
+            research.PreviewPrefab
         );
 
         SetText(doctrineTypeText, playerTech != null &&
@@ -253,7 +257,8 @@ public class ResearchInspectorUI : MonoBehaviour
         SetCommon(
             upgrade.DisplayName,
             upgrade.Description,
-            upgrade.Icon
+            upgrade.Icon,
+            upgrade.PreviewPrefab
         );
 
         SetText(doctrineTypeText, "");
@@ -347,6 +352,7 @@ public class ResearchInspectorUI : MonoBehaviour
         SetText(ExtraInfo, "");
 
         SetImage(null);
+        if (modelPreview != null) modelPreview.Hide();
         SetText(doctrineTypeText, "");
         SetRequiredResearch(null);
         SetRequiredResearchCompleted(null);
@@ -364,11 +370,23 @@ public class ResearchInspectorUI : MonoBehaviour
     private void SetCommon(
         string displayName,
         string description,
-        Sprite icon)
+        Sprite icon,
+        GameObject previewPrefab)
     {
         SetText(Name, displayName);
         SetText(Description, description);
-        SetImage(icon);
+
+        // Když je přiřazený prefab, ukážeme 3D model místo ikony.
+        if (previewPrefab != null && modelPreview != null)
+        {
+            SetImage(null);
+            modelPreview.Show(previewPrefab);
+        }
+        else
+        {
+            if (modelPreview != null) modelPreview.Hide();
+            SetImage(icon);
+        }
     }
 
     private void SetResearchInfo(bool visible)

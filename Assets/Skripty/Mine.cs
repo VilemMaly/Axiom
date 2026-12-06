@@ -112,7 +112,7 @@ public class Mine : Building
             if (scanResults[i] == null) continue;
 
             Troop troop = scanResults[i].GetComponentInParent<Troop>();
-            if (troop != null && troop.OwnerClientId != OwnerClientId)
+            if (troop != null && troop.TeamId.Value != TeamId)
                 return true;
         }
 
@@ -125,7 +125,7 @@ public class Mine : Building
             if (scanResults[i] == null) continue;
 
             Building building = scanResults[i].GetComponentInParent<Building>();
-            if (building != null && building != this && building.OwnerClientId != OwnerClientId)
+            if (building != null && building != this && building.TeamId != TeamId)
                 return true;
         }
 
@@ -144,7 +144,7 @@ public class Mine : Building
             HideMineClientRpc();
             boom.OnEffectFinished += DestroyBuilding;
             // Nepoškodí jednotky ani budovy hráče, který minu vlastní.
-            boom.Explode(transform.position, OwnerClientId);
+            boom.Explode(transform.position, TeamId);
         }
         else
         {

@@ -45,6 +45,40 @@ public abstract class Building : NetworkBehaviour, IDamageable
     // Všechny budovy ve hře – server z nich zjišťuje, kdo koho vidí
     public static readonly List<Building> AllBuildings = new List<Building>();
 
+    // Tým AI hráče, kterému budova patří. ulong.MaxValue = budova patří hráči.
+    // Nastavuje ho AIPlayer PŘED spawnem (AI budovy vlastní server = host).
+    public NetworkVariable<ulong> AiTeamId = new(ulong.MaxValue, writePerm: NetworkVariableWritePermission.Server);
+
+    /// <summary>
+    /// Tým budovy. Hráčova budova má tým = ID vlastníka, AI budova tým svého AI hráče.
+    /// Porovnávej podle něj přítel/nepřítel (stejně jako Troop.TeamId).
+    /// </summary>
+    public ulong TeamId
+    {
+        get
+        {
+            if (IsAi) return AiTeamId.Value;
+            return OwnerClientId;
+        }
+    }
+
+    /// <summary>
+    /// Patří budova AI hráči? Taková budova nemá hráčský objekt (zdroje, výzkum, energii).
+    /// </summary>
+    public bool IsAi
+    {
+        get { return AiTeamId.Value != ulong.MaxValue; }
+    }
+
+    /// <summary>
+    /// Je to budova hráče, který sedí u TOHOTO počítače? IsOwner nestačí – host "vlastní" i AI budovy.
+    /// </summary>
+    public bool IsMine()
+    {
+        if (NetworkManager.Singleton == null) return false;
+        return TeamId == NetworkManager.Singleton.LocalClientId;
+    }
+
     public enum BuildingType
     {
         Core,
@@ -165,7 +199,8 @@ public abstract class Building : NetworkBehaviour, IDamageable
 
         visibilityMap.gameObject.transform.localScale =
             new Vector3(SightRange/2, SightRange/2, SightRange/2);
-        if (!IsOwner)
+        // Mlhu odhalují jen moje budovy (ne AI budovy, které host technicky vlastní)
+        if (!IsMine())
         {
             Destroy(visibilityMap);
         }
@@ -175,17 +210,23 @@ public abstract class Building : NetworkBehaviour, IDamageable
 
         IsConstructionComplete.OnValueChanged += OnConstructionCompleteChanged;
 
-        if (IsServer)
+        // AI nemá hráčský objekt, takže ani suroviny (jinak by platil host)
+        if (IsServer && !IsAi)
         {
             var client = NetworkManager.Singleton.ConnectedClients[OwnerClientId];
             OwnerResources = client.PlayerObject.GetComponent<PlayerResources>();
+        }
+
+        if (IsServer)
+        {
             if(scrapDropped <= 0)
             {
                 scrapDropped = (int)((float) RequiredCorium * 0.5f);
             }
         }
 
-        if (IsOwner || IsServer)
+        // AI nemá výzkum, takže ani vylepšení
+        if ((IsOwner || IsServer) && !IsAi)
         {
             if (NetworkManager.Singleton.ConnectedClients.TryGetValue(OwnerClientId, out var ownerClient) &&
                 ownerClient.PlayerObject != null)
@@ -201,10 +242,11 @@ public abstract class Building : NetworkBehaviour, IDamageable
 
         // Nepřátelská budova se zobrazí jen když ji vidíme (i pro hráče připojené později)
         isVisible.OnValueChanged += OnIsVisibleChanged;
-        if (!IsOwner)
+        if (!IsMine())
             SetVisibilityLocally(isVisible.Value);
 
-        if (IsOwner || IsServer)
+        // AI budovy si eviduje AIPlayer, do seznamu hosta nepatří
+        if ((IsOwner || IsServer) && !IsAi)
         {
             BuildingInteractor interactor = NetworkManager.Singleton.ConnectedClients[OwnerClientId].PlayerObject.GetComponent<BuildingInteractor>();
             if (interactor != null)
@@ -260,7 +302,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
         // OnNetworkDespawn can run as part of disconnect cleanup, after the
         // owning client has already been removed from ConnectedClients.
         NetworkManager networkManager = NetworkManager.Singleton;
-        if ((IsOwner || IsServer) && networkManager != null &&
+        if ((IsOwner || IsServer) && !IsAi && networkManager != null &&
             networkManager.ConnectedClients.TryGetValue(OwnerClientId, out var ownerClient) &&
             ownerClient.PlayerObject != null)
         {
@@ -288,7 +330,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
     /// </summary>
     private void ApplyResearchAfterBuilt()
     {
-        if (!IsServer) return;
+        if (!IsServer || IsAi) return;
 
         if (!NetworkManager.Singleton.ConnectedClients.TryGetValue(OwnerClientId, out var ownerClient) ||
             ownerClient.PlayerObject == null)
@@ -381,7 +423,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
             return;
 
         statusBar.pivot.gameObject.SetActive(
-            IsConstructionComplete.Value && (IsOwner || isVisible.Value));
+            IsConstructionComplete.Value && (IsMine() || isVisible.Value));
     }
 
     private void UpdateBuildingObstacle()
@@ -398,7 +440,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
     private void OnIsVisibleChanged(bool previousValue, bool newValue)
     {
         // Svoje budovy vidím vždycky
-        if (IsOwner) return;
+        if (IsMine()) return;
         SetVisibilityLocally(newValue);
     }
 
@@ -493,6 +535,14 @@ public abstract class Building : NetworkBehaviour, IDamageable
             return;
         }
 
+        // AI budova neplatí provoz ani nepotřebuje energetickou síť – funguje pořád
+        if (IsAi)
+        {
+            IsOperational = true;
+            UpdateBuilding();
+            return;
+        }
+
         if (IsEnergyConsumer == true && IsConnected.Value == false)
         {
             // budoucí vylepšení: animace, že budova je odpojená od sítě a nefunguje, dokud se znovu nepřipojí k síti budov.
@@ -549,13 +599,13 @@ public abstract class Building : NetworkBehaviour, IDamageable
     {
         foreach (Troop troop in Troop.AllTroops)
         {
-            if (troop == null || troop.OwnerClientId == OwnerClientId) continue;
+            if (troop == null || troop.TeamId.Value == TeamId) continue;
             if (troop.CanSeePosition(transform.position)) return true;
         }
 
         foreach (Building building in AllBuildings)
         {
-            if (building == null || building.OwnerClientId == OwnerClientId) continue;
+            if (building == null || building.TeamId == TeamId) continue;
             if (building.CanSeePosition(transform.position)) return true;
         }
 

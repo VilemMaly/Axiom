@@ -37,6 +37,17 @@ public class BuildingSpawner : NetworkBehaviour
     private PlayerResources resources;
     private Building currentBuilding;
 
+    // Stav výroby pro inspektor. Fronta je jen na serveru, proto ho posíláme přes NetworkVariable.
+    // ProducingTroopType = (int)TroopType, která se právě vyrábí, -1 = nic se nevyrábí.
+    public NetworkVariable<int> ProducingTroopType = new(-1, writePerm: NetworkVariableWritePermission.Server);
+    // Kolik coria ještě chybí do dokončení jednotky a kolik stojí celá
+    public NetworkVariable<int> ProductionRemaining = new(writePerm: NetworkVariableWritePermission.Server);
+    public NetworkVariable<int> ProductionTotal = new(writePerm: NetworkVariableWritePermission.Server);
+    // Kolik jednotek je ve frontě (včetně té, která se právě vyrábí)
+    public NetworkVariable<int> QueueCount = new(writePerm: NetworkVariableWritePermission.Server);
+    // Rychlost výroby (Coria/s) – mění ji výzkum, proto ji posíláme taky
+    public NetworkVariable<int> ProductionSpeed = new(writePerm: NetworkVariableWritePermission.Server);
+
     public bool HasQueuedTroops => troopQueue.Count > 0;
 
     public bool CanSpawn(TroopType troopType) => allowedTroopTypes.Contains(troopType);
@@ -137,6 +148,8 @@ public class BuildingSpawner : NetworkBehaviour
 
         if (troopQueue.Count == 1)
             BeginCurrentTroop();
+        else
+            UpdateProductionState();
 
         return true;
     }
@@ -231,6 +244,33 @@ public class BuildingSpawner : NetworkBehaviour
             troopLoading.SetValue(troopCost, troopCostMax);
 
         updateStatusClientRpc(troopCost, troopCostMax);
+        UpdateProductionState();
+    }
+
+    /// <summary>
+    /// Jen server: zapíše stav výroby do síťových proměnných, aby ho inspektor viděl i u klienta.
+    /// </summary>
+    private void UpdateProductionState()
+    {
+        if (!IsServer || !IsSpawned) return;
+
+        ProductionRemaining.Value = troopCost;
+        ProductionTotal.Value = troopCostMax;
+        QueueCount.Value = troopQueue.Count;
+        ProductionSpeed.Value = coriumPerSecond;
+        ProducingTroopType.Value = GetCurrentTroopType();
+    }
+
+    // Typ jednotky na začátku fronty jako číslo, -1 = fronta je prázdná
+    private int GetCurrentTroopType()
+    {
+        if (troopQueue.Count == 0) return -1;
+
+        Troop troop;
+        if (!troopDefinitions.TryGetValue(troopQueue.Peek().Index, out troop) || troop == null)
+            return -1;
+
+        return (int)troop.Type;
     }
 
     [ClientRpc]
