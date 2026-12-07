@@ -80,6 +80,14 @@ public class TroopGroup : MonoBehaviour
     public TroopGroup TargetGroup { get; private set; }
     public TroopAI AI => troopAI;
 
+    // Upozornění v HUD – jak často se smí opakovat (v sekundách)
+    private float attackNotifyCooldown = 30f;
+    private float spottedNotifyCooldown = 30f;
+    private float spottedCheckInterval = 2f;
+    private float nextAttackNotifyTime;
+    private float nextSpottedNotifyTime;
+    private float nextSpottedCheckTime;
+
     private void Awake()
     {
         if (troopAI == null) troopAI = GetComponent<TroopAI>();
@@ -561,15 +569,107 @@ public class TroopGroup : MonoBehaviour
     internal void MarkAttacked(TroopGroup attacker)
     {
         if (attacker == null) return;
+        NotifyUnderAttack();
         Debug.Log($"[TroopGroup] Group {groupId} attacked by {(attacker != null ? attacker.groupId.ToString() : "unknown")}");
         troopAI.RespondTo(attacker);
     }
     internal void MarkAttacked(Building attacker)
     {
         if (attacker == null) return;
+        NotifyUnderAttack();
         Debug.Log($"[TroopGroup] Group {groupId} attacked by {(attacker != null ? attacker.Type : "unknown")}");
         troopAI.RespondTo(attacker);
     }
 
     private List<Troop> Snapshot() { Prune(); return new List<Troop>(units); }
+
+    // ============================================================
+    // UPOZORNĚNÍ V HUD (volá se jen na serveru)
+    // ============================================================
+
+    /// <summary>
+    /// Pošle upozornění hráči, kterému skupina patří. Kliknutí na něj otevře tuto skupinu.
+    /// </summary>
+    private void NotifyOwner(HudNotification notification)
+    {
+        // Skupiny AI nemají hráče, kterému by se upozornění ukázalo
+        if (owner == null) return;
+
+        notification.Action = NotificationAction.OpenGroup;
+        notification.GroupId = groupId;
+        HudNotifications.SendToPlayer(owner.OwnerClientId, notification);
+    }
+
+    /// <summary>
+    /// Skupinu někdo napadl – upozorní hráče (nejvýš jednou za attackNotifyCooldown).
+    /// </summary>
+    private void NotifyUnderAttack()
+    {
+        if (Time.time < nextAttackNotifyTime) return;
+        nextAttackNotifyTime = Time.time + attackNotifyCooldown;
+
+        NotifyOwner(HudNotifications.Create(NotificationType.Danger,
+            "Varování", $"Vaše skupina {groupId} je pod útokem!"));
+    }
+
+    /// <summary>
+    /// Volá TroopAI: když skupina vidí cizí skupinu a nikdo z nich neútočí, upozorní hráče.
+    /// </summary>
+    internal void CheckEnemySpotted()
+    {
+        if (owner == null) return;
+        if (Time.time < nextSpottedCheckTime || Time.time < nextSpottedNotifyTime) return;
+        nextSpottedCheckTime = Time.time + spottedCheckInterval;
+
+        // Když už bojujeme, hráč dostane upozornění "pod útokem"
+        if (State == TroopGroupState.Attacking) return;
+
+        foreach (Troop troop in units)
+        {
+            if (troop == null) continue;
+
+            foreach (TroopGroup enemy in troop.ScanTroopGroups())
+            {
+                if (enemy == null || enemy.TeamId == TeamId) continue;
+                if (enemy.State == TroopGroupState.Attacking) continue;
+                if (!enemy.HasUnits()) continue;
+
+                nextSpottedNotifyTime = Time.time + spottedNotifyCooldown;
+                NotifyOwner(HudNotifications.Create(NotificationType.Warning,
+                    "Nepřítel na dohled", $"Skupina {groupId} vidí nepřátelskou skupinu."));
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Volá Troop.Die: jednotka ve skupině padla. Když byla poslední, je zničená celá skupina.
+    /// </summary>
+    internal void NotifyUnitLost(Troop deadTroop)
+    {
+        if (owner == null || deadTroop == null) return;
+
+        bool anyAlive = false;
+        foreach (Troop troop in units)
+        {
+            if (troop != null && troop != deadTroop && troop.Health.Value > 0) anyAlive = true;
+        }
+
+        HudNotification notification;
+        if (anyAlive)
+        {
+            notification = HudNotifications.Create(NotificationType.Warning,
+                "Ztráta jednotky", $"Skupina {groupId} přišla o jednotku {deadTroop.Type}.");
+            // Více padlých v jedné bitvě = jedno upozornění
+            notification.Key = "unit_lost_" + groupId;
+            notification.Cooldown = 10f;
+        }
+        else
+        {
+            notification = HudNotifications.Create(NotificationType.Danger,
+                "Skupina zničena", $"Skupina {groupId} přišla o všechny jednotky.");
+            notification.Key = "group_destroyed_" + groupId;
+        }
+        NotifyOwner(notification);
+    }
 }

@@ -487,6 +487,12 @@ public class PlayerTechnology : NetworkBehaviour
 
         Debug.Log($"[{nameof(PlayerTechnology)}] Výzkum '{completedResearch.DisplayName}' byl dokončen.", this);
 
+        // Upozornění v HUD – kliknutí otevře výzkum
+        HudNotification notification = HudNotifications.Create(NotificationType.Success,
+            "Výzkum dokončen", $"{completedResearch.DisplayName} je vyzkoumáno.");
+        notification.Action = NotificationAction.OpenResearch;
+        HudNotifications.SendToPlayer(OwnerClientId, notification);
+
         foreach (UpgradeDefinition upgrade in completedResearch.Upgrades)
         {
             if (upgrade == null)

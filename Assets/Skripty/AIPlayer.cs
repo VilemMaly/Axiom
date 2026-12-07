@@ -164,6 +164,7 @@ public class AIPlayer : NetworkBehaviour
     {
         isDefeated = true;
         Debug.Log($"[AIPlayer] {name} (tým {teamId}) přišel o všechny budovy a je vyřazen.");
+        NotifyAllPlayers();
 
         // Kopie seznamu – despawn jednotky ji ze skupiny odebere
         List<Troop> troops = new List<Troop>(group.Units);
@@ -172,6 +173,21 @@ public class AIPlayer : NetworkBehaviour
             if (troop != null && troop.IsSpawned) troop.NetworkObject.Despawn();
         }
         group.MissingUnits.Clear();
+    }
+
+    /// <summary>
+    /// Upozornění v HUD pro všechny hráče, že AI soupeř byl vyřazen.
+    /// </summary>
+    private void NotifyAllPlayers()
+    {
+        if (NetworkManager.Singleton == null) return;
+
+        foreach (ulong clientId in NetworkManager.Singleton.ConnectedClientsIds)
+        {
+            HudNotification notification = HudNotifications.Create(NotificationType.Success,
+                "Soupeř vyřazen", $"AI soupeř {name} přišel o všechny budovy.");
+            HudNotifications.SendToPlayer(clientId, notification);
+        }
     }
 
     /// <summary>

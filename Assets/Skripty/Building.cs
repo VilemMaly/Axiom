@@ -168,7 +168,10 @@ public abstract class Building : NetworkBehaviour, IDamageable
                 UpdateBuildingObstacle();
 
                 if (justFinished)
+                {
                     ApplyResearchAfterBuilt();
+                    NotifyOwner(NotificationType.Success, "Stavba dokončena", $"{Type} je postavená.", "built_" + Type, 0f);
+                }
 
                 // Dostavěný sklad zvýší hráči maximální corium
                 if (justFinished && GetCoriumCapacity() > 0 && OwnerResources != null)
@@ -737,6 +740,42 @@ public abstract class Building : NetworkBehaviour, IDamageable
 
         LacksEnergy = lacksEnergy;
         EnergyShortageChanged?.Invoke(this, lacksEnergy);
+
+        // Jeden společný klíč – při výpadku sítě nepřijde upozornění za každou budovu
+        if (lacksEnergy)
+            NotifyOwner(NotificationType.Danger, "Došla elektřina", $"{Type} nemá dost elektřiny a nefunguje.", "energy_shortage", 30f);
+    }
+
+    // ============================================================
+    // UPOZORNĚNÍ V HUD
+    // ============================================================
+
+    // Kdy smí budova znovu ohlásit, že je pod útokem (jen server)
+    private float nextAttackNotifyTime;
+    private const float AttackNotifyCooldown = 20f;
+
+    /// <summary>
+    /// Server: pošle upozornění majiteli budovy. Kliknutí přesune kameru k budově.
+    /// AI budovy nemají OwnerResources, takže se jim nic neposílá.
+    /// </summary>
+    private void NotifyOwner(NotificationType type, string title, string message, string key, float cooldown)
+    {
+        if (!IsServer || OwnerResources == null) return;
+
+        HudNotification notification = HudNotifications.Create(type, title, message);
+        notification.Action = NotificationAction.FocusPosition;
+        notification.Position = transform.position;
+        notification.Key = key;
+        notification.Cooldown = cooldown;
+        OwnerResources.SendNotification(notification);
+    }
+
+    private void NotifyUnderAttack()
+    {
+        if (Time.time < nextAttackNotifyTime) return;
+        nextAttackNotifyTime = Time.time + AttackNotifyCooldown;
+
+        NotifyOwner(NotificationType.Danger, "Varování", $"Budova {Type} je pod útokem!", "building_attack", 15f);
     }
 
     /// <summary>Server-side hook for buildings that need to react to available power.</summary>
@@ -765,11 +804,13 @@ public abstract class Building : NetworkBehaviour, IDamageable
             Health.Value = 0;
             IsDestroyed = true;
 
+            NotifyOwner(NotificationType.Danger, "Budova zničena", $"{Type} byla zničena.", "", 0f);
             DestroyBuilding();
         }
         else
         {
             Health.Value -= damage;
+            NotifyUnderAttack();
         }
     }
 

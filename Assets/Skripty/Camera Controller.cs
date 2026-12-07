@@ -271,6 +271,29 @@ public class CameraController : NetworkBehaviour
     }
 
     /// <summary>
+    /// Kamera okamžitě skočí tak, aby se dívala na bod (např. po kliknutí na upozornění v HUD).
+    /// </summary>
+    public void PresunNaBod(Vector3 bod)
+    {
+        if (cilovaKamera == null) return;
+
+        // Stejný výpočet jako v ZpracujSledovani – kamera se dívá šikmo dolů
+        Vector3 smerPohledu = cilovaKamera.transform.forward;
+        Vector3 cil = bod;
+        if (smerPohledu.y < -0.01f)
+        {
+            float vyska = cilovaKamera.transform.position.y - bod.y;
+            float vzdalenost = vyska / -smerPohledu.y;
+            cil = bod - smerPohledu * vzdalenost;
+        }
+
+        cil.y = transform.position.y;
+        transform.position = cil;
+        aktualniRychlost = 0f;
+        OmezPozici();
+    }
+
+    /// <summary>
     /// Plynule posune kameru tak, aby se dívala doprostřed na sledovaný bod.
     /// </summary>
     private void ZpracujSledovani()

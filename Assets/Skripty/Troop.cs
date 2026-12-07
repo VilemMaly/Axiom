@@ -769,6 +769,8 @@ public abstract class Troop : NetworkBehaviour, IDamageable
 
         IsOperational = false;
         Health.Value = 0;
+        // Upozornění v HUD hráče, kterému jednotka patřila
+        if (Group != null) Group.NotifyUnitLost(this);
         GetComponent<NetworkObject>().Despawn();
     }
 

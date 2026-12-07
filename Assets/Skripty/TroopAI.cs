@@ -334,6 +334,9 @@ public class TroopAI : MonoBehaviour
 
         if (group.Units.Count == 0) return;
 
+        // Upozornění hráče, že skupina vidí nepřítele
+        group.CheckEnemySpotted();
+
         // Průběžné vyhledávání šrotu v okolí jednotek.
         scanForScrap();
 

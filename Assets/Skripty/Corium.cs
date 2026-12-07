@@ -20,7 +20,23 @@ public class Corium : Resource
         if (CoriumAmount.Value <= 0)
         {
             DepleteAnimationClientRpc();
+            NotifyDepleted(cargo);
         }
+    }
+
+    /// <summary>
+    /// Upozorní hráče, jehož sběrač ložisko vytěžil. Kliknutí přesune kameru k ložisku.
+    /// </summary>
+    private void NotifyDepleted(Cargo cargo)
+    {
+        // Sběrači AI nemají hráče (Owner je null)
+        if (cargo.Group == null || cargo.Group.Owner == null) return;
+
+        HudNotification notification = HudNotifications.Create(NotificationType.Warning,
+            "Ložisko vyčerpáno", $"Skupina {cargo.Group.GroupId} vytěžila ložisko coria.");
+        notification.Action = NotificationAction.FocusPosition;
+        notification.Position = transform.position;
+        HudNotifications.SendToPlayer(cargo.Group.Owner.OwnerClientId, notification);
     }
 
     [ClientRpc]

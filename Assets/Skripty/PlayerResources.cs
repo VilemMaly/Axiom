@@ -51,9 +51,19 @@ public class PlayerResources : NetworkBehaviour
         Corium.OnValueChanged += (_, _) => UpdateCoriumText();
         Energy.OnValueChanged += (oldVal, newVal) => UpdateEnergyText(newVal);
         MaxCorium.OnValueChanged += (_, _) => UpdateCoriumText();
+        Corium.OnValueChanged += CheckCoriumNotifications;
 
         UpdateCoriumText();
         UpdateEnergyText(Energy.Value);
+
+        // Vyskakovací upozornění v levém horním rohu HUD
+        HudNotifications.CreateIfMissing();
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        Corium.OnValueChanged -= CheckCoriumNotifications;
+        base.OnNetworkDespawn();
     }
     public void Update()
     {
@@ -104,6 +114,73 @@ public class PlayerResources : NetworkBehaviour
     }
 
     void UpdateCoriumText() => coriumText.text = $"{Corium.Value}";
+
+    // ============================================================
+    // UPOZORNĚNÍ V HUD
+    // ============================================================
+
+    /// <summary>
+    /// U vlastníka: upozorní, když dojdou krystaly nebo jsou sklady plné.
+    /// </summary>
+    private void CheckCoriumNotifications(int previousValue, int newValue)
+    {
+        // Bez skladů (MaxCorium 0) hráč ještě nemá Core – nic nehlásit
+        if (MaxCorium.Value <= 0) return;
+
+        if (previousValue > 0 && newValue <= 0)
+        {
+            HudNotification notification = HudNotifications.Create(NotificationType.Danger,
+                "Došly krystaly", "Ve skladech není žádné corium. Pošli sběrače těžit!");
+            notification.Cooldown = 30f;
+            HudNotifications.Show(notification);
+        }
+        else if (previousValue < MaxCorium.Value && newValue >= MaxCorium.Value)
+        {
+            HudNotification notification = HudNotifications.Create(NotificationType.Info,
+                "Sklady jsou plné", "Další corium se nevejde. Postav Storage.");
+            notification.Cooldown = 60f;
+            HudNotifications.Show(notification);
+        }
+    }
+
+    /// <summary>
+    /// Server: pošle upozornění jen hráči, kterému patří tento objekt.
+    /// </summary>
+    public void SendNotification(HudNotification notification)
+    {
+        if (!IsServer || !IsSpawned || notification == null) return;
+
+        // Po síti nejde poslat null text
+        string title = notification.Title != null ? notification.Title : "";
+        string message = notification.Message != null ? notification.Message : "";
+        string key = notification.Key != null ? notification.Key : "";
+
+        ClientRpcParams rpcParams = new ClientRpcParams();
+        rpcParams.Send = new ClientRpcSendParams { TargetClientIds = new[] { OwnerClientId } };
+        ShowNotificationClientRpc((int)notification.Type, title, message, notification.Duration,
+            notification.UseCustomColor, notification.CustomColor, (int)notification.Action,
+            notification.GroupId, notification.Position, key, notification.Cooldown, rpcParams);
+    }
+
+    [ClientRpc]
+    private void ShowNotificationClientRpc(int type, string title, string message, float duration,
+        bool useCustomColor, Color customColor, int action, int groupId, Vector3 position,
+        string key, float cooldown, ClientRpcParams rpcParams = default)
+    {
+        HudNotification notification = new HudNotification();
+        notification.Type = (NotificationType)type;
+        notification.Title = title;
+        notification.Message = message;
+        notification.Duration = duration;
+        notification.UseCustomColor = useCustomColor;
+        notification.CustomColor = customColor;
+        notification.Action = (NotificationAction)action;
+        notification.GroupId = groupId;
+        notification.Position = position;
+        notification.Key = key;
+        notification.Cooldown = cooldown;
+        HudNotifications.Show(notification);
+    }
     void UpdateEnergyText(int value) => energyText.text = $"{value}";
 
     /// <summary>
