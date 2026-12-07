@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42f52843fe5131744ac00dc09b89cb36, type: 3}
+  m_Name: E311_FokusovaneCocky
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
+  researchId: 311
+  displayName: "Fokusovan\xE9 \u010Do\u010Dky"
+  description: "Laserov\xE1 v\u011B\u017E d\xE1v\xE1 o 30 % v\u011Bt\u0161\xED po\u0161kozen\xED
+    a dost\u0159el\xED o 15 % d\xE1l."
+  icon: {fileID: 21300000, guid: d553bc3ce6db84046a855ccf2ac8dc1f, type: 3}
+  previewPrefab: {fileID: 0}
+  coriumCost: 500
+  researchTime: 60
+  energyPerSecond: 9
+  requiredResearches:
+  - {fileID: 11400000, guid: 4e7ce8251df12c34195f8e5c03a7491d, type: 2}
+  upgrades:
+  - {fileID: 11400000, guid: cc8578f71a286bc458c02bc256fdeb9a, type: 2}
+  - {fileID: 11400000, guid: d7bc5f89a26b67b4684e63102083082a, type: 2}
+  unlockedTroops: 
+  unlockedBuildings: 

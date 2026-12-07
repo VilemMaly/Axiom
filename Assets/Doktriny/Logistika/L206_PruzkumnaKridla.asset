@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42f52843fe5131744ac00dc09b89cb36, type: 3}
+  m_Name: L206_PruzkumnaKridla
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
+  researchId: 206
+  displayName: "Pr\u016Fzkumn\xE1 k\u0159\xEDdla"
+  description: "Bird vid\xED o 25 % d\xE1l a m\xE1 o 20 % v\xEDc \u017Eivot\u016F."
+  icon: {fileID: 21300000, guid: 14f8854a757911b4888c120147d123fc, type: 3}
+  previewPrefab: {fileID: 0}
+  coriumCost: 350
+  researchTime: 40
+  energyPerSecond: 5
+  requiredResearches:
+  - {fileID: 11400000, guid: 1713c248e8b44c846969bbe63fcb4329, type: 2}
+  upgrades:
+  - {fileID: 11400000, guid: 7e8cba679dfaa9443ba28555448217d8, type: 2}
+  - {fileID: 11400000, guid: a6426710e9a7f3243abfebd0a9248c84, type: 2}
+  unlockedTroops: 
+  unlockedBuildings: 

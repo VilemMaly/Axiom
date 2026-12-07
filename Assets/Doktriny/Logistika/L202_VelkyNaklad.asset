@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42f52843fe5131744ac00dc09b89cb36, type: 3}
+  m_Name: L202_VelkyNaklad
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
+  researchId: 202
+  displayName: "Velk\xFD n\xE1klad"
+  description: "Cargo uveze o 50 % v\xEDc coria a o 40 % rychleji vykl\xE1d\xE1."
+  icon: {fileID: 21300000, guid: fb979268fe4f911458ce62d151487b87, type: 3}
+  previewPrefab: {fileID: 0}
+  coriumCost: 300
+  researchTime: 35
+  energyPerSecond: 4
+  requiredResearches:
+  - {fileID: 11400000, guid: 0b6c401ea18dd4e43a65a9aeb8118eb5, type: 2}
+  upgrades:
+  - {fileID: 11400000, guid: 8328f722a5c33e9419a3938922763c64, type: 2}
+  - {fileID: 11400000, guid: 70fd2a8fc135c034fb3f2fb34b685d65, type: 2}
+  unlockedTroops: 
+  unlockedBuildings: 

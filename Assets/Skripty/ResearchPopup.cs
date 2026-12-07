@@ -97,6 +97,14 @@ public class ResearchPopup : MonoBehaviour, UnityEngine.EventSystems.IPointerEnt
 
     public void OnDrag(PointerEventData eventData)
     {
+        // Tažení kolečkem nad tlačítkem posouvá celou mapu (tlačítko by ho jinak spolklo).
+        if (eventData.button == PointerEventData.InputButton.Middle)
+        {
+            ResearchMapView mapView = GetComponentInParent<ResearchMapView>();
+            if (mapView != null) mapView.OnDrag(eventData);
+            return;
+        }
+
         if (!isDragging) return;
 
         Vector2 target = GetPointerPosition(eventData) + dragOffset;

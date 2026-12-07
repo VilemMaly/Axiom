@@ -36,7 +36,7 @@ public class BuildingInteractor : NetworkBehaviour
         return firstBusySpawner;
     }
     private CableManager cableManager;
-    public event Action<ulong> lostGame; // zavolá se z core do game spawner a ukončí hru pokud je core zničen nebo nefunkční
+    public event Action<ulong, GameEndReason> lostGame; // zavolá se z core do game spawner a ukončí hru pokud je core zničen nebo nefunkční
 
     /// <summary>
     /// Hráč se vzdal – stejné jako zničené jádro, GameSpawner ukončí hru. Volá se jen na serveru.
@@ -45,7 +45,7 @@ public class BuildingInteractor : NetworkBehaviour
     {
         if (!IsServer) return;
         Debug.Log($"[BuildingInteractor] Hráč {OwnerClientId} se vzdal.");
-        lostGame?.Invoke(OwnerClientId);
+        lostGame?.Invoke(OwnerClientId, GameEndReason.Surrender);
     }
 
     // Start is called once before the first execution of Update after the MonoBehaviour is created
@@ -101,7 +101,7 @@ void Update()
         if(building.Type == Building.BuildingType.Core)
         {
             Core core = building as Core;
-            core.coreNotFunctional += clientId => lostGame?.Invoke(clientId);
+            core.coreNotFunctional += clientId => lostGame?.Invoke(clientId, GameEndReason.CoreDestroyed);
         }
         ResetEnergySources();
         Debug.Log($"[BuildingInteractor] Zaregistrována budova {building.name} (typ {building.Type}). Celkem: {myBuildings.Count} Stav Sítě: {(building.IsConnected.Value ? "Připojeno" : "Nepřipojeno")}");

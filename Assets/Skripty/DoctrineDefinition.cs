@@ -38,5 +38,8 @@ public enum DoctrineType
     Logistics,
     Energy,
     Defense,
-    None
+    None,
+    // Jen pro testování. V menu je skrytá, ukáže se klávesou * na numerické klávesnici.
+    // Je až za None, aby se nezměnila čísla doktrín už uložených v assetech.
+    Cheat
 }

@@ -101,8 +101,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gate
   ShowTopMostFoldoutHeaderGroup: 1
-  MaxHealth: 180
-  RequiredCorium: 25
+  MaxHealth: 800
+  RequiredCorium: 80
   MaxBuildingAmount: 50
   CoriumConsumption: 0
   EnergyConsumption: 0
@@ -126,6 +126,11 @@ MonoBehaviour:
   visibilityMap: {fileID: 5870047829722717862}
   BuildingObstacle: {fileID: 0}
   visibilityScanInterval: 0.25
+  AiTeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
@@ -202,6 +207,10 @@ MonoBehaviour:
   green: {fileID: 2100000, guid: d627abbedd28e444bbcd9b56e4e12614, type: 2}
   orange: {fileID: 2100000, guid: 0b3c613ad382ccf4abe760076ecff169, type: 2}
   blue: {fileID: 2100000, guid: 73a9f6713a63c0d4da065cab7f07f3e2, type: 2}
+  riseSpeedPercent: 20
+  shakeStrength: 0.06
+  finishPopScale: 0.06
+  finishPopDuration: 0.35
 --- !u!1 &4299477998620107022
 GameObject:
   m_ObjectHideFlags: 0
@@ -284,6 +293,10 @@ MonoBehaviour:
   green: {fileID: 2100000, guid: 3b7b4558ff057954e8bbf9c3f8686f71, type: 2}
   orange: {fileID: 2100000, guid: 963318ef3f9cbde42a1781740140d979, type: 2}
   blue: {fileID: 2100000, guid: 54739762be18b8a49a1831ddb47752da, type: 2}
+  riseSpeedPercent: 20
+  shakeStrength: 0.06
+  finishPopScale: 0.06
+  finishPopDuration: 0.35
 --- !u!1 &8465484471483354335
 GameObject:
   m_ObjectHideFlags: 0

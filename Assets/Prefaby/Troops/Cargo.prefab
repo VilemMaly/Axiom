@@ -278,17 +278,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Cargo
   ShowTopMostFoldoutHeaderGroup: 1
   Type: 0
-  MaxHealth: 70
-  Cost: 120
-  SightRange: 12
+  MaxHealth: 120
+  Cost: 150
+  SightRange: 14
   WorkRange: 10.65
-  RepairCoriumPerSecond: 42
-  HarvestCoriumPerSecond: 15
+  RepairCoriumPerSecond: 25
+  HarvestCoriumPerSecond: 10
   MaxCargo: 100
-  DepositCoriumPerSecond: 20
+  DepositCoriumPerSecond: 25
   Damage: 0
   AttackRange: 0
   AttackSpeed: 0
+  SelectionScale: 1
   CanAttackAir: 0
   IsAirUnit: 0
   currentVisibility: {fileID: 7171919104003583362}
@@ -317,8 +318,18 @@ MonoBehaviour:
   Animator: {fileID: 8065265518634701480}
   framePerUpdate: 10
   Kompenzace: 1
-  MaxTroopAmount: 5
+  MaxTroopAmount: 6
   TroopGroupId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1
+  TeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
+  GroupSlotIndex:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -358,6 +369,8 @@ MonoBehaviour:
   transferOrigin: {fileID: 512442988023097683}
   transferSound: {fileID: 8300000, guid: 6930fe1e8f6631a48accf2b7e7160564, type: 3}
   transferAudioSource: {fileID: 3957469851242578175}
+  laserPrefab: {fileID: 7249029066747067371, guid: 01b8e206d8efe74499ca60bbc0d058d5, type: 3}
+  laserHoldTime: 1.3
   IsHarvesting:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0

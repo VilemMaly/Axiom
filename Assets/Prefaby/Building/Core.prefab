@@ -225,13 +225,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Core
   ShowTopMostFoldoutHeaderGroup: 1
-  MaxHealth: 500
+  MaxHealth: 2000
   RequiredCorium: 0
   MaxBuildingAmount: 1
   CoriumConsumption: 0
-  EnergyConsumption: 10
+  EnergyConsumption: 0
   CoriumProduction: 0
-  EnergyProduction: 20
+  EnergyProduction: 15
   Level: 0
   Damage: 0
   AttackRange: 0
@@ -250,6 +250,11 @@ MonoBehaviour:
   visibilityMap: {fileID: 5706781422011511502}
   BuildingObstacle: {fileID: 0}
   visibilityScanInterval: 0.25
+  AiTeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
@@ -277,8 +282,8 @@ MonoBehaviour:
     m_InternalValue: 0
   scrapDropped: 0
   scrapPrefab: {fileID: 6350479522769530736, guid: 314f79f2d8b6e034585b1de58ebf6da2, type: 3}
-  coriumCapacity: 1000
-  startingCorium: 1000
+  coriumCapacity: 1500
+  startingCorium: 800
 --- !u!208 &4603724425796577237
 NavMeshObstacle:
   m_ObjectHideFlags: 0
@@ -318,6 +323,31 @@ MonoBehaviour:
   allowedTroopTypes: 00000000
   spawnPoint: {fileID: 9103857377212758015}
   rallyPoint: {fileID: 5252370644650840072}
+  ProducingTroopType:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1
+  ProductionRemaining:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  ProductionTotal:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  QueueCount:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  ProductionSpeed:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
 --- !u!114 &6453304306507342089
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -375,6 +405,10 @@ MonoBehaviour:
   green: {fileID: 2100000, guid: 5696816d9c1b372498115c6fcb1f0e8a, type: 2}
   orange: {fileID: 2100000, guid: 0dc97254004f25748a0b60c4286dd5dd, type: 2}
   blue: {fileID: 2100000, guid: 7117f87fd51fbed409d5d8b6dcb5976a, type: 2}
+  riseSpeedPercent: 20
+  shakeStrength: 0.06
+  finishPopScale: 0.06
+  finishPopDuration: 0.35
 --- !u!1 &6607331620289861322
 GameObject:
   m_ObjectHideFlags: 0

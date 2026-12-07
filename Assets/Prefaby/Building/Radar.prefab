@@ -98,8 +98,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Radar
   ShowTopMostFoldoutHeaderGroup: 1
-  MaxHealth: 90
-  RequiredCorium: 1000
+  MaxHealth: 250
+  RequiredCorium: 700
   MaxBuildingAmount: 1
   CoriumConsumption: 0
   EnergyConsumption: 10
@@ -123,6 +123,11 @@ MonoBehaviour:
   visibilityMap: {fileID: 872353469142507752}
   BuildingObstacle: {fileID: 0}
   visibilityScanInterval: 0.25
+  AiTeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
@@ -190,6 +195,10 @@ MonoBehaviour:
   green: {fileID: 2100000, guid: b4059b9cae144c8458f538f77c9340bd, type: 2}
   orange: {fileID: 2100000, guid: 92ed072354fbf9f4fb361e5618ca0af8, type: 2}
   blue: {fileID: 2100000, guid: c8083167b27a5b7408e1a367969c3ed1, type: 2}
+  riseSpeedPercent: 20
+  shakeStrength: 0.06
+  finishPopScale: 0.06
+  finishPopDuration: 0.35
 --- !u!1 &6555240283337566206
 GameObject:
   m_ObjectHideFlags: 0

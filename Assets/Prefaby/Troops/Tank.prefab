@@ -292,17 +292,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Tank
   ShowTopMostFoldoutHeaderGroup: 1
   Type: 4
-  MaxHealth: 130
-  Cost: 600
+  MaxHealth: 380
+  Cost: 450
   SightRange: 22
   WorkRange: 0
   RepairCoriumPerSecond: 0
   HarvestCoriumPerSecond: 0
   MaxCargo: 0
   DepositCoriumPerSecond: 0
-  Damage: 27
-  AttackRange: 17
+  Damage: 32
+  AttackRange: 18
   AttackSpeed: 0.38
+  SelectionScale: 1
   CanAttackAir: 0
   IsAirUnit: 0
   currentVisibility: {fileID: 365583955660702408}
@@ -331,8 +332,18 @@ MonoBehaviour:
   Animator: {fileID: 6065288582286994732}
   framePerUpdate: 10
   Kompenzace: 1
-  MaxTroopAmount: 6
+  MaxTroopAmount: 8
   TroopGroupId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1
+  TeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
+  GroupSlotIndex:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -423,6 +434,11 @@ MonoBehaviour:
   scanInterval: 0.25
   cooldownOverride: 0
   fireAnimationLoopDuration: 1
+  firingRangeHysteresis: 0.5
+  chaseRepathDistance: 2
+  fireStateName: 
+  firePointAnimationTime: 0
+  alternateFirePointAnimationTime: 0.5
 --- !u!1 &3900622497212662512
 GameObject:
   m_ObjectHideFlags: 0

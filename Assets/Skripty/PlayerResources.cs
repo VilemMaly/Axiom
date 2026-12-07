@@ -25,10 +25,18 @@ public class PlayerResources : NetworkBehaviour
     [SerializeField] public Color LoseColor;
     [SerializeField] public Color ProfitColor;
     [SerializeField] public Color NeutralColor;
+    [Header("Přepočet za minutu")]
+    [Tooltip("Za kolik posledních sekund se počítá změna surovin. 60 = skutečná změna za poslední minutu.")]
+    [SerializeField] private int rateWindowSeconds = 60;
+    [Tooltip("Kolik sekund se musí nasbírat, než se začne změna ukazovat (dřív by byla moc nepřesná).")]
+    [SerializeField] private int minSecondsForRate = 5;
+
     private float timer = 0;
-    [SerializeField] private float interval = 10;
-    private int lastCoriumValue;
-    private int lastEnergyValue;
+    // Hodnoty surovin z posledních sekund (jedna hodnota za sekundu, dokola)
+    private int[] coriumHistory;
+    private int[] energyHistory;
+    private int historyIndex;
+    private int historyCount;
     public override void OnNetworkSpawn()
     {
 
@@ -69,51 +77,94 @@ public class PlayerResources : NetworkBehaviour
     {
         if(!IsOwner)
             return;
+        // Jednou za sekundu si zapíšeme suroviny a přepočítáme změnu za minutu
         timer += Time.deltaTime;
+        if (timer < 1f) return;
+        timer = 0f;
 
-        if (timer >= interval)
+        RecordResourceHistory();
+        UpdateRateTexts();
+    }
+
+    /// <summary>
+    /// Uloží aktuální corium a energii do historie (nejstarší hodnota se přepíše).
+    /// </summary>
+    private void RecordResourceHistory()
+    {
+        // Historie drží o jednu hodnotu víc, než je okno – první a poslední pak dělí přesně rateWindowSeconds
+        if (coriumHistory == null)
         {
-            timer = 0f;
-            // pokud minulá hodnota je menší než aktuální, ztratili jsme za 10s tu hodnotu, vynásobíme šesti, a získáme hodnotu
-            // pravděpodobnou za 1 minutu
-            if(lastCoriumValue < Corium.Value)
-            {
-                coriumStatusText.color = ProfitColor;
-                coriumStatusText.SetText("+{0}/m", Mathf.Abs((Corium.Value - lastCoriumValue) * 6));
-            }
-            else if(lastCoriumValue > Corium.Value)
-            {
-                coriumStatusText.color = LoseColor;
-                coriumStatusText.text = $"-{(lastCoriumValue - Corium.Value)*(60 / interval)}/m";
-            }
-            else if(lastCoriumValue == Corium.Value)
-            {
-                coriumStatusText.color = NeutralColor;
-                coriumStatusText.text = $"0/m";
-            }
+            coriumHistory = new int[rateWindowSeconds + 1];
+            energyHistory = new int[rateWindowSeconds + 1];
+        }
 
-            if(lastEnergyValue < Energy.Value)
-            {
-                energyStatusText.color = ProfitColor;
-                energyStatusText.text = $"+{(Energy.Value - lastEnergyValue)*6}/m";
-            }
-            else if(lastEnergyValue > Energy.Value)
-            {
-                energyStatusText.color = LoseColor;
-                energyStatusText.text = $"-{(lastEnergyValue - Energy.Value)*6}/m";
-            }
-            else if(lastEnergyValue == Energy.Value)
-            {
-                energyStatusText.color = NeutralColor;
-                energyStatusText.text = $"0/m";
-            }
+        coriumHistory[historyIndex] = Corium.Value;
+        energyHistory[historyIndex] = Energy.Value;
+        historyIndex = (historyIndex + 1) % coriumHistory.Length;
+        if (historyCount < coriumHistory.Length) historyCount++;
+    }
 
-            lastCoriumValue = Corium.Value;
-            lastEnergyValue = Energy.Value;
+    /// <summary>
+    /// Vypíše, o kolik se suroviny změnily za poslední minutu.
+    /// Dokud nemáme celou minutu, změnu z kratší doby přepočítáme na minutu.
+    /// </summary>
+    private void UpdateRateTexts()
+    {
+        int seconds = historyCount - 1;
+        if (seconds < minSecondsForRate)
+        {
+            SetRateText(coriumStatusText, 0);
+            SetRateText(energyStatusText, 0);
+            return;
+        }
+
+        // Nejstarší uložená hodnota leží hned za tou nejnovější
+        int oldestIndex = (historyIndex - historyCount + coriumHistory.Length) % coriumHistory.Length;
+
+        int coriumChange = Corium.Value - coriumHistory[oldestIndex];
+        int energyChange = Energy.Value - energyHistory[oldestIndex];
+
+        SetRateText(coriumStatusText, Mathf.RoundToInt(coriumChange * 60f / seconds));
+        SetRateText(energyStatusText, Mathf.RoundToInt(energyChange * 60f / seconds));
+    }
+
+    private void SetRateText(TMP_Text text, int perMinute)
+    {
+        if (text == null) return;
+
+        if (perMinute > 0)
+        {
+            text.color = ProfitColor;
+            text.text = $"+{perMinute}/m";
+        }
+        else if (perMinute < 0)
+        {
+            text.color = LoseColor;
+            text.text = $"{perMinute}/m";
+        }
+        else
+        {
+            text.color = NeutralColor;
+            text.text = "0/m";
         }
     }
 
-    void UpdateCoriumText() => coriumText.text = $"{Corium.Value}";
+    void UpdateCoriumText()
+    {
+        SetHudNumber(coriumText, Corium.Value);
+    }
+
+    /// <summary>
+    /// Zobrazí číslo v HUD. Když má text UiNumberCounter, číslo se plynule dopočítá.
+    /// </summary>
+    private void SetHudNumber(TMP_Text text, int value)
+    {
+        UiNumberCounter counter = text.GetComponent<UiNumberCounter>();
+        if (counter != null)
+            counter.SetValue(value);
+        else
+            text.text = value.ToString();
+    }
 
     // ============================================================
     // UPOZORNĚNÍ V HUD
@@ -181,7 +232,10 @@ public class PlayerResources : NetworkBehaviour
         notification.Cooldown = cooldown;
         HudNotifications.Show(notification);
     }
-    void UpdateEnergyText(int value) => energyText.text = $"{value}";
+    void UpdateEnergyText(int value)
+    {
+        SetHudNumber(energyText, value);
+    }
 
     /// <summary>
     /// Utratí corium a energii. Corium se bere z Core (když není, z libovolného skladu).

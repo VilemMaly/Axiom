@@ -28,6 +28,12 @@ public class ModelPreview : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     [Tooltip("Čím větší číslo, tím dál je kamera od modelu.")]
     [SerializeField] private float distanceMultiplier = 1.1f;
 
+    [Header("Světlo")]
+    [Tooltip("Barva slabého světla nad modelem, aby model nebyl tmavý.")]
+    [SerializeField] private Color lightColor = new Color(1f, 0.97f, 0.9f);
+    [Tooltip("Síla světla nad modelem.")]
+    [SerializeField] private float lightIntensity = 2.5f;
+
     [Header("Otáčení")]
     [Tooltip("Rychlost samovolného otáčení (stupně za sekundu).")]
     [SerializeField] private float autoRotateSpeed = 20f;
@@ -43,6 +49,7 @@ public class ModelPreview : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
     private GameObject stage;
     private Transform pivot;
     private Camera previewCamera;
+    private Light previewLight;
 
     private GameObject currentModel;
     private GameObject currentPrefab;
@@ -184,6 +191,15 @@ public class ModelPreview : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         previewCamera.farClipPlane = 1000f;
         previewCamera.enabled = false;
 
+        // Bodové světlo nad modelem. Náhled je daleko pod mapou, takže herní scénu neosvítí.
+        GameObject lightObject = new GameObject("PreviewLight");
+        lightObject.transform.SetParent(stage.transform, false);
+        previewLight = lightObject.AddComponent<Light>();
+        previewLight.type = LightType.Point;
+        previewLight.color = lightColor;
+        previewLight.intensity = lightIntensity;
+        previewLight.shadows = LightShadows.None;
+
         // Obrázek má stejný poměr stran jako RawImage, aby se model neroztáhl.
         int width = textureSize;
         int height = textureSize;
@@ -290,6 +306,23 @@ public class ModelPreview : MonoBehaviour, IBeginDragHandler, IDragHandler, IEnd
         Quaternion rotation = Quaternion.Euler(cameraPitch, 180f, 0f);
         previewCamera.transform.rotation = rotation;
         previewCamera.transform.position = pivot.position - rotation * Vector3.forward * distance;
+
+        PlaceLight(radius);
+    }
+
+    /// <summary>
+    /// Dá světlo nad model, trochu ke kameře, ať je osvícená strana, na kterou se díváme.
+    /// Dosah se řídí velikostí modelu, aby malé i velké modely byly osvícené stejně.
+    /// </summary>
+    private void PlaceLight(float radius)
+    {
+        Vector3 towardCamera = previewCamera.transform.position - pivot.position;
+        towardCamera.y = 0f;
+        towardCamera = towardCamera.normalized;
+
+        previewLight.transform.position = pivot.position + Vector3.up * radius * 1.5f + towardCamera * radius;
+        // Pojistka: náhled je 1000 jednotek pod mapou, světlo na mapu nikdy nesmí dosáhnout
+        previewLight.range = Mathf.Min(radius * 6f, 200f);
     }
 
     private void RemoveModel()

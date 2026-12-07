@@ -116,9 +116,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Battery
   ShowTopMostFoldoutHeaderGroup: 1
-  MaxHealth: 110
-  RequiredCorium: 500
-  MaxBuildingAmount: 5
+  MaxHealth: 150
+  RequiredCorium: 250
+  MaxBuildingAmount: 4
   CoriumConsumption: 0
   EnergyConsumption: 0
   CoriumProduction: 0
@@ -129,6 +129,7 @@ MonoBehaviour:
   AttackSpeed: 0
   AttackCooldown: 0
   SightRange: 20
+  SelectionScale: 1
   CanAttackAir: 0
   IsPowerSource: 0
   IsEnergyConsumer: 1
@@ -139,13 +140,23 @@ MonoBehaviour:
     m_InternalValue: 0
   visibilityMap: {fileID: 7679835334321247421}
   BuildingObstacle: {fileID: 0}
-  troopVisibilityScanInterval: 0.25
+  visibilityScanInterval: 0.25
+  AiTeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   StoredCorium:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  CoriumInStorage:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -162,7 +173,7 @@ MonoBehaviour:
     m_InternalValue: 0
   scrapDropped: 0
   scrapPrefab: {fileID: 6350479522769530736, guid: 314f79f2d8b6e034585b1de58ebf6da2, type: 3}
-  CapacityBonus: 500
+  CapacityBonus: 300
   boom: {fileID: 2331681385591598641}
 --- !u!114 &2331681385591598641
 MonoBehaviour:
@@ -233,6 +244,10 @@ MonoBehaviour:
   green: {fileID: 2100000, guid: 3d63467051298914f913fcda81fbefda, type: 2}
   orange: {fileID: 2100000, guid: 06198d9fcc96eaf489bcddd268a231f8, type: 2}
   blue: {fileID: 2100000, guid: ddac47a8ed798b64ca406f471b226608, type: 2}
+  riseSpeedPercent: 20
+  shakeStrength: 0.06
+  finishPopScale: 0.06
+  finishPopDuration: 0.35
 --- !u!1001 &4385444836089407869
 PrefabInstance:
   m_ObjectHideFlags: 0

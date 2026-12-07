@@ -115,6 +115,8 @@ public abstract class Troop : NetworkBehaviour, IDamageable
 
     // Všechny jednotky ve hře – server z nich zjišťuje, kdo koho vidí
     public static readonly List<Troop> AllTroops = new List<Troop>();
+    // Testovací scéna zapne, aby byly vidět všechny jednotky i bez mlhy války
+    public static bool RevealAll = false;
     Vector3 lastKnownPosition;
     private TroopMaterial troopMaterial;
 
@@ -756,6 +758,9 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         if (damageHitRelay != null)
             damageHitRelay.PlayHit(damageType);
 
+        // Upozorní hráče, že jeho skupina dostává zásahy (má vlastní cooldown)
+        if (Group != null) Group.NotifyUnderAttack();
+
         if ((Health.Value - damage) <= 0)
             Die();
         else
@@ -833,6 +838,8 @@ public abstract class Troop : NetworkBehaviour, IDamageable
 
     private void SetVisibilityLocally(bool visible)
     {
+        if (RevealAll) visible = true;
+
         if (statusBar != null && statusBar.pivot != null)
             statusBar.pivot.gameObject.SetActive(visible);
 

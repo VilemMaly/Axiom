@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42f52843fe5131744ac00dc09b89cb36, type: 3}
+  m_Name: O404_ZeseleneZdi
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
+  researchId: 404
+  displayName: "Zes\xEDlen\xE9 zdi"
+  description: "Zdi a br\xE1ny maj\xED o 50 % v\xEDc \u017Eivot\u016F."
+  icon: {fileID: 21300000, guid: ed3c22854e62f1049a615267dd9ff35e, type: 3}
+  previewPrefab: {fileID: 0}
+  coriumCost: 250
+  researchTime: 30
+  energyPerSecond: 3
+  requiredResearches:
+  - {fileID: 11400000, guid: c9e026a962794994b965aa582bce1989, type: 2}
+  upgrades:
+  - {fileID: 11400000, guid: d7fa96bf0e0e48846b9fb8da37710eef, type: 2}
+  - {fileID: 11400000, guid: 7a7abdabcf56cec4290c594954c34a3f, type: 2}
+  unlockedTroops: 
+  unlockedBuildings: 

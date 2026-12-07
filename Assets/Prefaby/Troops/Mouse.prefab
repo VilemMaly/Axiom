@@ -127,17 +127,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Photon
   ShowTopMostFoldoutHeaderGroup: 1
   Type: 1
-  MaxHealth: 55
-  Cost: 600
-  SightRange: 48
+  MaxHealth: 70
+  Cost: 350
+  SightRange: 44
   WorkRange: 0
   RepairCoriumPerSecond: 0
   HarvestCoriumPerSecond: 0
   MaxCargo: 0
   DepositCoriumPerSecond: 0
-  Damage: 15
-  AttackRange: 46
+  Damage: 45
+  AttackRange: 40
   AttackSpeed: 0.25
+  SelectionScale: 1
   CanAttackAir: 1
   IsAirUnit: 0
   currentVisibility: {fileID: 365583955660702408}
@@ -166,8 +167,18 @@ MonoBehaviour:
   Animator: {fileID: 2684080738978647497}
   framePerUpdate: 10
   Kompenzace: 1
-  MaxTroopAmount: 10
+  MaxTroopAmount: 6
   TroopGroupId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1
+  TeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
+  GroupSlotIndex:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -375,6 +386,8 @@ MonoBehaviour:
   scanInterval: 0.25
   cooldownOverride: 0
   fireAnimationLoopDuration: 1
+  firingRangeHysteresis: 0.5
+  chaseRepathDistance: 2
   fireStateName: PhotonFire
   firePointAnimationTime: 0
   alternateFirePointAnimationTime: 0.5

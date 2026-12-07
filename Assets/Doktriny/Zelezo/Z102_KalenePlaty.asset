@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42f52843fe5131744ac00dc09b89cb36, type: 3}
+  m_Name: Z102_KalenePlaty
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
+  researchId: 102
+  displayName: "Kalen\xE9 pl\xE1ty"
+  description: "Tank a Knight maj\xED o 20 % v\xEDc \u017Eivot\u016F."
+  icon: {fileID: 21300000, guid: f0842eb5f24cd004b9494d3dc04d1d1e, type: 3}
+  previewPrefab: {fileID: 0}
+  coriumCost: 300
+  researchTime: 40
+  energyPerSecond: 4
+  requiredResearches:
+  - {fileID: 11400000, guid: e1864c87a44fab74cb1a8966529b80ce, type: 2}
+  upgrades:
+  - {fileID: 11400000, guid: 6e6d7fe7d0aab774390dd212c648ce90, type: 2}
+  - {fileID: 11400000, guid: e9d09d51a08c49c40b9ebb88555b986a, type: 2}
+  unlockedTroops: 
+  unlockedBuildings: 

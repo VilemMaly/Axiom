@@ -507,9 +507,12 @@ public class PlayerTechnology : NetworkBehaviour
                     techResolver.ApplyProductionSpeedToExistingBuildings(upgrade);
             }
 
-            // Rychlost těžby a předávání Coria se hned projeví i u jednotek, které hráč už má.
-            if (upgrade.TargetType == UpgradeTargetType.Troop &&
-                (upgrade.StatType == UpgradeStatType.HarvestSpeed || upgrade.StatType == UpgradeStatType.DepositSpeed))
+            // Těžba, předávání, kapacita a opravy Carga se hned projeví i u jednotek, které hráč už má.
+            bool isCargoWorkUpgrade = upgrade.StatType == UpgradeStatType.HarvestSpeed ||
+                                      upgrade.StatType == UpgradeStatType.DepositSpeed ||
+                                      upgrade.StatType == UpgradeStatType.CargoCapacity ||
+                                      upgrade.StatType == UpgradeStatType.RepairPower;
+            if (upgrade.TargetType == UpgradeTargetType.Troop && isCargoWorkUpgrade)
             {
                 TechResolver techResolver = GetComponent<TechResolver>();
                 if (techResolver != null)

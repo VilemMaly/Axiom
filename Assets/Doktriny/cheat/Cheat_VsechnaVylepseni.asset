@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42f52843fe5131744ac00dc09b89cb36, type: 3}
+  m_Name: Cheat_VsechnaVylepseni
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
+  researchId: 901
+  displayName: "Cheat \u2013 v\u0161echna vylep\u0161en\xED"
+  description: "D\xE1 najednou v\u0161echna vylep\u0161en\xED ze v\u0161ech doktr\xEDn
+    (na testov\xE1n\xED upgrad\u016F)."
+  icon: {fileID: 21300000, guid: 63515b4dd7f03964a9473794c4162293, type: 3}
+  previewPrefab: {fileID: 0}
+  coriumCost: 0
+  researchTime: 1
+  energyPerSecond: 0
+  requiredResearches:
+  - {fileID: 11400000, guid: b16064723f960424a953a306edcbaea6, type: 2}
+  upgrades:
+  - {fileID: 11400000, guid: c96a535663bf3bb49b09a6d5a5f9c4b9, type: 2}
+  - {fileID: 11400000, guid: 37d407b3b8ccd194189493c828c640cf, type: 2}
+  - {fileID: 11400000, guid: f11c2ef22ca4f4347aab288404b433cd, type: 2}
+  - {fileID: 11400000, guid: 85162a75f5a02824d8cb72a340aba2ce, type: 2}
+  - {fileID: 11400000, guid: df1d8761bd1cb9f42b7fa5ff56b7fc69, type: 2}
+  - {fileID: 11400000, guid: 701a000976df902408ae3eb0782d2edf, type: 2}
+  - {fileID: 11400000, guid: 1892c6860544a5948b029cf25d85de1c, type: 2}
+  - {fileID: 11400000, guid: cc8578f71a286bc458c02bc256fdeb9a, type: 2}
+  - {fileID: 11400000, guid: d7bc5f89a26b67b4684e63102083082a, type: 2}
+  - {fileID: 11400000, guid: 8cf23a775a53915478084343a74761c5, type: 2}
+  - {fileID: 11400000, guid: 1b88082b56e706a4f85944f7504122de, type: 2}
+  - {fileID: 11400000, guid: 078956b59dd606c449aa8825cbe783b8, type: 2}
+  - {fileID: 11400000, guid: 8328f722a5c33e9419a3938922763c64, type: 2}
+  - {fileID: 11400000, guid: 70fd2a8fc135c034fb3f2fb34b685d65, type: 2}
+  - {fileID: 11400000, guid: 44f70049e3bd2a646bcbb7463416410b, type: 2}
+  - {fileID: 11400000, guid: 0db114fa923834944b0d73eec92b2abd, type: 2}
+  - {fileID: 11400000, guid: 9431a48305a7bb34fb85ea8865a78f22, type: 2}
+  - {fileID: 11400000, guid: a6426710e9a7f3243abfebd0a9248c84, type: 2}
+  - {fileID: 11400000, guid: 7e8cba679dfaa9443ba28555448217d8, type: 2}
+  - {fileID: 11400000, guid: e93e7bad20b201349bc47d6a8b273f46, type: 2}
+  - {fileID: 11400000, guid: e6b2705016c83ed41a7adbd827356866, type: 2}
+  - {fileID: 11400000, guid: a971879d6d57f254ca18aaa55d76ca09, type: 2}
+  - {fileID: 11400000, guid: 4e6ae4a175b9a594d96f6a9c5a637b3c, type: 2}
+  - {fileID: 11400000, guid: f698f9cd29ed826428d7f9b2cdf4e1c2, type: 2}
+  - {fileID: 11400000, guid: 8c7dbba1104c74e4b9f977b5b7f92bb5, type: 2}
+  - {fileID: 11400000, guid: 7a7abdabcf56cec4290c594954c34a3f, type: 2}
+  - {fileID: 11400000, guid: d7fa96bf0e0e48846b9fb8da37710eef, type: 2}
+  - {fileID: 11400000, guid: 21895e20ebef59540bedb12360e07692, type: 2}
+  - {fileID: 11400000, guid: 8fe09736a76c0ab4cb3cc2c5613a8053, type: 2}
+  - {fileID: 11400000, guid: 48da406c1249dfe438f98c188c353f76, type: 2}
+  - {fileID: 11400000, guid: 5e58155f156039543ad5ab1d02cb0291, type: 2}
+  - {fileID: 11400000, guid: 0de98c05533b8d446820f2d24360147f, type: 2}
+  - {fileID: 11400000, guid: b2213ea082cff77459847d5f4648f6e3, type: 2}
+  - {fileID: 11400000, guid: b6467210abf58014b8da879932bbe0d6, type: 2}
+  - {fileID: 11400000, guid: 73e50263d0471a2448f85937086052f2, type: 2}
+  - {fileID: 11400000, guid: 5589497ddec87614d8defce47db54717, type: 2}
+  - {fileID: 11400000, guid: 047c3c0059328ab40a3e13835f5e5ff8, type: 2}
+  - {fileID: 11400000, guid: f872b27ab7525c14f9aa852ac77a14c2, type: 2}
+  - {fileID: 11400000, guid: e9d09d51a08c49c40b9ebb88555b986a, type: 2}
+  - {fileID: 11400000, guid: 6e6d7fe7d0aab774390dd212c648ce90, type: 2}
+  - {fileID: 11400000, guid: 2194df82f175a32438d6dbb7609168d6, type: 2}
+  - {fileID: 11400000, guid: 5d75fe33f41f8de4cb544ead1a5eb7a0, type: 2}
+  - {fileID: 11400000, guid: 938a80c98b9b427469fecf4d0b5980e7, type: 2}
+  - {fileID: 11400000, guid: efb934e63bb07214b85226829f8c264e, type: 2}
+  - {fileID: 11400000, guid: 423287cfc5fc94c4d8177a032e346ad8, type: 2}
+  - {fileID: 11400000, guid: ad34ea0f2253a2b46af4e7b2604479bd, type: 2}
+  - {fileID: 11400000, guid: 56e8f90e8f3e0b14a82f538caba6371b, type: 2}
+  - {fileID: 11400000, guid: 740ba15aced194a4e9ab7401c2d939a7, type: 2}
+  - {fileID: 11400000, guid: 3b1d6b11a7ae06d4393238f4203bd18a, type: 2}
+  unlockedTroops: 
+  unlockedBuildings: 

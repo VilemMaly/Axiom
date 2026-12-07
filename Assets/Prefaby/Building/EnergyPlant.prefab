@@ -98,10 +98,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnergyPlant
   ShowTopMostFoldoutHeaderGroup: 1
-  MaxHealth: 125
-  RequiredCorium: 500
+  MaxHealth: 250
+  RequiredCorium: 300
   MaxBuildingAmount: 5
-  CoriumConsumption: 2
+  CoriumConsumption: 1
   EnergyConsumption: 0
   CoriumProduction: 0
   EnergyProduction: 20
@@ -111,6 +111,7 @@ MonoBehaviour:
   AttackSpeed: 0
   AttackCooldown: 0
   SightRange: 17
+  SelectionScale: 1
   CanAttackAir: 0
   IsPowerSource: 1
   IsEnergyConsumer: 1
@@ -121,13 +122,23 @@ MonoBehaviour:
     m_InternalValue: 0
   visibilityMap: {fileID: 5108930824621727335}
   BuildingObstacle: {fileID: 0}
-  troopVisibilityScanInterval: 0.25
+  visibilityScanInterval: 0.25
+  AiTeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   StoredCorium:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  CoriumInStorage:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -178,6 +189,10 @@ MonoBehaviour:
   green: {fileID: 2100000, guid: 4875b92fa62277644bc1b2f5ae0d3361, type: 2}
   orange: {fileID: 2100000, guid: 8cde85a684897744193545028db90325, type: 2}
   blue: {fileID: 2100000, guid: f3e8b46c617749b4fab46b926791512a, type: 2}
+  riseSpeedPercent: 20
+  shakeStrength: 0.06
+  finishPopScale: 0.06
+  finishPopDuration: 0.35
 --- !u!1 &6855415233885369499
 GameObject:
   m_ObjectHideFlags: 0

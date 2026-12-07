@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42f52843fe5131744ac00dc09b89cb36, type: 3}
+  m_Name: Z110_DlouheHlavne
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
+  researchId: 110
+  displayName: "Dlouh\xE9 hlavn\u011B"
+  description: "Rocket dost\u0159el\xED o 20 % d\xE1l."
+  icon: {fileID: 21300000, guid: 4b058ee094bad1d4492b8990d93ff170, type: 3}
+  previewPrefab: {fileID: 0}
+  coriumCost: 600
+  researchTime: 60
+  energyPerSecond: 8
+  requiredResearches:
+  - {fileID: 11400000, guid: 19e7e72e1de81b144b2b3eb8ddf2a77f, type: 2}
+  upgrades:
+  - {fileID: 11400000, guid: 423287cfc5fc94c4d8177a032e346ad8, type: 2}
+  unlockedTroops: 
+  unlockedBuildings: 

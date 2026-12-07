@@ -117,7 +117,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Mine
   ShowTopMostFoldoutHeaderGroup: 1
   MaxHealth: 25
-  RequiredCorium: 250
+  RequiredCorium: 150
   MaxBuildingAmount: 10
   CoriumConsumption: 0
   EnergyConsumption: 0
@@ -129,6 +129,7 @@ MonoBehaviour:
   AttackSpeed: 0
   AttackCooldown: 0
   SightRange: 0
+  SelectionScale: 1
   CanAttackAir: 0
   IsPowerSource: 0
   IsEnergyConsumer: 0
@@ -138,12 +139,24 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   visibilityMap: {fileID: 1749067773593674199}
+  BuildingObstacle: {fileID: 0}
+  visibilityScanInterval: 0.25
+  AiTeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   StoredCorium:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  CoriumInStorage:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -193,7 +206,7 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 512
   explosionPosition: {fileID: 0}
-  maxDamage: 100
+  maxDamage: 120
   minDamage: 0
   falloff:
     serializedVersion: 2
@@ -241,6 +254,10 @@ MonoBehaviour:
   green: {fileID: 2100000, guid: 3c27db95e757ca94182b5070020437b8, type: 2}
   orange: {fileID: 2100000, guid: 3c27db95e757ca94182b5070020437b8, type: 2}
   blue: {fileID: 2100000, guid: 3c27db95e757ca94182b5070020437b8, type: 2}
+  riseSpeedPercent: 20
+  shakeStrength: 0.06
+  finishPopScale: 0.06
+  finishPopDuration: 0.35
 --- !u!1001 &1256765920159417366
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -28,6 +28,22 @@ public class TroopUIController : MonoBehaviour
     [SerializeField] private Sprite harvestHoverSprite;
     [Tooltip("Ikona u myši při zadávání hlídky (2 kliknutí: začátek a konec).")]
     [SerializeField] private Sprite patrolHoverSprite;
+    [Tooltip("Ikona u myši před druhým klikem sběru (místo vykládání, např. sklad). Prázdné = zůstane první ikona.")]
+    [SerializeField] private Sprite harvestSecondHoverSprite;
+    [Tooltip("Ikona u myši před druhým klikem hlídky (konec trasy). Prázdné = zůstane první ikona.")]
+    [SerializeField] private Sprite patrolSecondHoverSprite;
+
+    [Header("Popisek u myši při zadávání rozkazu")]
+    [Tooltip("Objekt s pozadím popisku (dítě hoverImage). Schová se, když popisek nemá text.")]
+    [SerializeField] private GameObject hoverHint;
+    [Tooltip("Text popisku vedle ikony u myši.")]
+    [SerializeField] private TMP_Text hoverHintText;
+    [SerializeField] private string defendHint = "Vyber místo k obraně";
+    [SerializeField] private string attackHint = "Vyber místo útoku";
+    [SerializeField] private string harvestFirstHint = "Vyber místo těžby (nejbližší zdroj coria)";
+    [SerializeField] private string harvestSecondHint = "Vyber místo vykládání (nejbližší sklad)";
+    [SerializeField] private string patrolFirstHint = "Vyber začátek hlídky";
+    [SerializeField] private string patrolSecondHint = "Vyber konec hlídky";
     [SerializeField] private Camera mainCamera;
     [SerializeField] private LayerMask groundLayerMask;
     [SerializeField] private float maxGroundRaycastDistance = 200f;
@@ -326,6 +342,7 @@ public class TroopUIController : MonoBehaviour
             {
                 hoverImage.sprite = troopSprite;
                 hoverImage.gameObject.SetActive(true);
+                SetHoverHint(string.Empty);
                 hovering = true;
                 currentTroopType = troopType;
             }
@@ -401,10 +418,16 @@ public class TroopUIController : MonoBehaviour
     }
 
     /// <summary>Začne výběr cílového bodu pro rozkaz bránit.</summary>
-    public void Defend() => BeginGroundOrder(GroundOrder.Defend, defendHoverSprite);
+    public void Defend()
+    {
+        BeginGroundOrder(GroundOrder.Defend, defendHoverSprite, defendHint);
+    }
 
     /// <summary>Začne výběr cílového bodu pro rozkaz útočit.</summary>
-    public void Attack() => BeginGroundOrder(GroundOrder.Attack, attackHoverSprite);
+    public void Attack()
+    {
+        BeginGroundOrder(GroundOrder.Attack, attackHoverSprite, attackHint);
+    }
 
     /// <summary>
     /// Začne zadávání sběru. Hráč pak klikne dvakrát do mapy:
@@ -414,7 +437,7 @@ public class TroopUIController : MonoBehaviour
     public void Harvest()
     {
         harvestHasFirstPoint = false;
-        BeginGroundOrder(GroundOrder.Harvest, harvestHoverSprite);
+        BeginGroundOrder(GroundOrder.Harvest, harvestHoverSprite, harvestFirstHint);
     }
 
     /// <summary>
@@ -424,7 +447,7 @@ public class TroopUIController : MonoBehaviour
     public void Patrol()
     {
         patrolHasStart = false;
-        BeginGroundOrder(GroundOrder.Patrol, patrolHoverSprite);
+        BeginGroundOrder(GroundOrder.Patrol, patrolHoverSprite, patrolFirstHint);
     }
 
     /// <summary>
@@ -462,6 +485,7 @@ public class TroopUIController : MonoBehaviour
         {
             patrolStartPoint = point;
             patrolHasStart = true;
+            ShowOrderCursor(patrolSecondHoverSprite, patrolSecondHint);
             Debug.Log($"[TroopUIController] Začátek hlídky: {point}, čekám na konec");
             return;
         }
@@ -497,6 +521,7 @@ public class TroopUIController : MonoBehaviour
         {
             harvestFirstPoint = point;
             harvestHasFirstPoint = true;
+            ShowOrderCursor(harvestSecondHoverSprite, harvestSecondHint);
             Debug.Log($"[TroopUIController] Bod těžby: {point}, čekám na bod vykládání");
             return;
         }
@@ -532,7 +557,7 @@ public class TroopUIController : MonoBehaviour
         return true;
     }
 
-    private void BeginGroundOrder(GroundOrder order, Sprite cursorSprite)
+    private void BeginGroundOrder(GroundOrder order, Sprite cursorSprite, string hint)
     {
         if (selectedTroopGroup == null)
         {
@@ -550,6 +575,7 @@ public class TroopUIController : MonoBehaviour
         hoverImage.sprite = cursorSprite;
         hoverImage.gameObject.SetActive(true);
         hoverImage.transform.position = mousePosition;
+        SetHoverHint(hint);
 
         // dočasně skrýt ui jednotek
         mainUI.ToggleTroop();
@@ -596,6 +622,26 @@ public class TroopUIController : MonoBehaviour
     {
         if (hoverImage != null) hoverImage.gameObject.SetActive(false);
         hovering = false;
+        SetHoverHint(string.Empty);
+    }
+
+    /// <summary>
+    /// Mezi dvěma kliknutími rozkazu vymění ikonu u myši a popisek (např. krystal -> sklad).
+    /// </summary>
+    private void ShowOrderCursor(Sprite sprite, string hint)
+    {
+        if (hoverImage != null && sprite != null) hoverImage.sprite = sprite;
+        SetHoverHint(hint);
+    }
+
+    /// <summary>
+    /// Nastaví popisek vedle ikony u myši. Prázdný text popisek schová.
+    /// </summary>
+    private void SetHoverHint(string hint)
+    {
+        bool show = !string.IsNullOrEmpty(hint);
+        if (hoverHintText != null) hoverHintText.text = hint;
+        if (hoverHint != null && hoverHint.activeSelf != show) hoverHint.SetActive(show);
     }
 
     private void TroopSpawnRejected(int groupId, int spriteIndex)

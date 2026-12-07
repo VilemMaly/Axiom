@@ -319,6 +319,14 @@ public class ResearchInspectorUI : MonoBehaviour
             case SelectedDefinition.Research:
                 if (currentResearch != null)
                 {
+                    // Na výzkum nejsou suroviny – zatřeseme stavem, ať hráč ví proč
+                    PlayerResources resources = playerTech.GetComponent<PlayerResources>();
+                    if (resources != null && resources.Corium.Value < currentResearch.CoriumCost)
+                    {
+                        ShakeStatus();
+                        break;
+                    }
+
                     playerTech.SelectResearchServerRpc(
                         currentResearch.ResearchId
                     );
@@ -458,6 +466,18 @@ public class ResearchInspectorUI : MonoBehaviour
         }
 
         SetResearchStatus("Nevyzkoumáno", crossRed);
+    }
+
+    /// <summary>
+    /// Zatřese textem stavu (např. „Nedostatečný zdroje“). UiShake se přidá sám.
+    /// </summary>
+    private void ShakeStatus()
+    {
+        if (statusText == null) return;
+
+        UiShake shake = statusText.GetComponent<UiShake>();
+        if (shake == null) shake = statusText.gameObject.AddComponent<UiShake>();
+        shake.Shake();
     }
 
     private void SetResearchStatus(string value, Sprite sprite)

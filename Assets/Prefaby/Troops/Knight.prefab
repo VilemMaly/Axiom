@@ -326,17 +326,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::knight
   ShowTopMostFoldoutHeaderGroup: 1
   Type: 2
-  MaxHealth: 75
-  Cost: 300
-  SightRange: 17
+  MaxHealth: 140
+  Cost: 200
+  SightRange: 18
   WorkRange: 0
   RepairCoriumPerSecond: 0
   HarvestCoriumPerSecond: 0
   MaxCargo: 0
   DepositCoriumPerSecond: 0
-  Damage: 12
+  Damage: 10
   AttackRange: 15
   AttackSpeed: 1
+  SelectionScale: 1
   CanAttackAir: 1
   IsAirUnit: 0
   currentVisibility: {fileID: 365583955660702408}
@@ -365,12 +366,17 @@ MonoBehaviour:
   Animator: {fileID: 9181553466280237344}
   framePerUpdate: 10
   Kompenzace: 1
-  MaxTroopAmount: 5
+  MaxTroopAmount: 12
   TroopGroupId:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: -1
+  TeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
   GroupSlotIndex:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0

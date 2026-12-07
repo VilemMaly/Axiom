@@ -120,9 +120,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AirPort
   ShowTopMostFoldoutHeaderGroup: 1
-  MaxHealth: 100
-  RequiredCorium: 600
-  MaxBuildingAmount: 3
+  MaxHealth: 450
+  RequiredCorium: 800
+  MaxBuildingAmount: 2
   CoriumConsumption: 0
   EnergyConsumption: 10
   CoriumProduction: 0
@@ -145,6 +145,11 @@ MonoBehaviour:
   visibilityMap: {fileID: 120534471632045798}
   BuildingObstacle: {fileID: 0}
   visibilityScanInterval: 0.25
+  AiTeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
   Health:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
@@ -195,6 +200,31 @@ MonoBehaviour:
   allowedTroopTypes: 0600000005000000
   spawnPoint: {fileID: 4726850294659891581}
   rallyPoint: {fileID: 729943065520405650}
+  ProducingTroopType:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1
+  ProductionRemaining:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  ProductionTotal:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  QueueCount:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  ProductionSpeed:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
 --- !u!114 &3711565089451226387
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -230,6 +260,10 @@ MonoBehaviour:
   green: {fileID: 2100000, guid: ffe1c0b9b5e91f64ba3fee9391ee5507, type: 2}
   orange: {fileID: 2100000, guid: fb698fc16d0177840b18e168294bc0de, type: 2}
   blue: {fileID: 2100000, guid: e415b584c2ed4da4f95af3acace80f1c, type: 2}
+  riseSpeedPercent: 20
+  shakeStrength: 0.06
+  finishPopScale: 0.06
+  finishPopDuration: 0.35
 --- !u!82 &7686581517523372050
 AudioSource:
   m_ObjectHideFlags: 0

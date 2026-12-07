@@ -19,6 +19,16 @@ public class Inspector : MonoBehaviour
     [SerializeField] private TMP_Text costText;
     [SerializeField] private GameObject InspectorPanel;
 
+    [Header("Ikony u statistik")]
+    [Tooltip("Srdíčko vedle životů. Schová se, když objekt nemá životy (např. surovina).")]
+    [SerializeField] private Image healthIcon;
+    [Tooltip("Krystal vedle ceny. Schová se, když objekt nemá cenu.")]
+    [SerializeField] private Image costIcon;
+    [Tooltip("Řádek s množstvím coria v surovině (ikona krystalu + text, oboje uprostřed).")]
+    [SerializeField] private GameObject resourceRow;
+    [Tooltip("Text v řádku suroviny, např. 120 / 500.")]
+    [SerializeField] private TMP_Text resourceAmountText;
+
     [Header("Další informace (nepovinné)")]
     [Tooltip("Panel s dalšími informacemi. Schová se, když v něm není vidět žádný text (např. u suroviny).")]
     [SerializeField] private GameObject extraInfoPanel;
@@ -60,6 +70,10 @@ public class Inspector : MonoBehaviour
     [Tooltip("Barva pro probíhající činnost (výstavba, výroba, jde k cíli).")]
     [SerializeField] private Color highlight = Color.yellow;
 
+    [Header("Zbourání budovy")]
+    [Tooltip("Červené tlačítko Zničit (Q). Ukáže se jen u vlastní budovy (ne u Core).")]
+    [SerializeField] private Button destroyButton;
+
     [Header("Dostupná data")]
     [SerializeField] private List<InspectorData> inspectorData = new List<InspectorData>();
 
@@ -77,6 +91,13 @@ public class Inspector : MonoBehaviour
     private Building selectedBuilding;
     private Resource selectedResource;
 
+    // Selector na stejném objektu – přes něj se budova zbourá
+    private Selector selector;
+
+    // true = inspektor ukazuje budovu, která je ve hře (ne prefab z menu).
+    // Když budova zmizí (zbouraná, zničená), inspektor se sám zavře.
+    private bool showingLiveBuilding;
+
     // true = inspektor právě ukazuje to, nad čím je myš v UI (tlačítko, slot).
     // Selector mezitím inspektor nepřepisuje.
     private bool uiHover;
@@ -91,8 +112,20 @@ public class Inspector : MonoBehaviour
     private Vector3 groupMarkPosition;
     private float groupMarkScale;
 
+    private void Awake()
+    {
+        selector = GetComponent<Selector>();
+
+        if (destroyButton != null)
+            destroyButton.onClick.AddListener(OnDestroyButtonClicked);
+    }
+
     private void Update()
     {
+        // Ukazovaná budova zmizela ze hry – zavřít inspektor, ať neukazuje staré údaje
+        if (showingLiveBuilding && selectedBuilding == null)
+            ClearInspector();
+
         if (selectedTroop != null || selectedBuilding != null)
             UpdateStats();
 
@@ -107,6 +140,28 @@ public class Inspector : MonoBehaviour
     {
         UpdateUnitSelection();
         UpdateExtraInfoPanel();
+        UpdateStatIcons();
+        UpdateDestroyButton();
+    }
+
+    /// <summary>
+    /// Tlačítko Zničit je vidět jen u vlastní budovy, kterou jde zbourat.
+    /// </summary>
+    private void UpdateDestroyButton()
+    {
+        if (destroyButton == null) return;
+
+        bool show = selectedBuilding != null && selectedBuilding.CanBeDemolished();
+        if (destroyButton.gameObject.activeSelf != show)
+            destroyButton.gameObject.SetActive(show);
+    }
+
+    // Klik na červené tlačítko Zničit
+    private void OnDestroyButtonClicked()
+    {
+        if (selectedBuilding == null || selector == null) return;
+
+        selector.DemolishBuilding(selectedBuilding);
     }
 
     /// <summary>
@@ -119,7 +174,8 @@ public class Inspector : MonoBehaviour
         bool anyVisible = IsTextVisible(ownerText) || IsTextVisible(stateText) || IsTextVisible(targetText)
             || IsTextVisible(damageText) || IsTextVisible(rangeText) || IsTextVisible(attackSpeedText)
             || IsTextVisible(sightText) || IsTextVisible(speedText) || IsTextVisible(workText)
-            || IsTextVisible(cargoText) || IsTextVisible(storageText) || IsTextVisible(productionText);
+            || IsTextVisible(cargoText) || IsTextVisible(storageText) || IsTextVisible(productionText)
+            || IsTextVisible(coriumText) || IsTextVisible(energyText);
 
         if (extraInfoPanel.activeSelf != anyVisible)
             extraInfoPanel.SetActive(anyVisible);
@@ -206,8 +262,9 @@ public class Inspector : MonoBehaviour
         selectedTroop = troop;
         selectedBuilding = null;
         selectedResource = null;
-        SetText(coriumText, string.Empty, neutral);
-        SetText(energyText, string.Empty, neutral);
+        SetOptionalText(coriumText, string.Empty, neutral);
+        SetOptionalText(energyText, string.Empty, neutral);
+        SetResourceRowVisible(false);
         InspectorPanel.SetActive(true);
         ClearExtraTexts();
         ShowTroopStats(troop);
@@ -230,14 +287,16 @@ public class Inspector : MonoBehaviour
         selectedBuilding = building;
         selectedTroop = null;
         selectedResource = null;
+        showingLiveBuilding = building.IsSpawned;
 
         ClearExtraTexts();
         ShowBuildingStats(building);
         InspectorData data = FindBuildingData(building.Type);
         int coriumNet = building.CoriumProduction - building.CoriumConsumption;
         int energyNet = building.EnergyProduction - building.EnergyConsumption;
-        SetText(coriumText, $"{coriumNet:+#;-#;0} corium/sec", coriumNet > 0 ? green : coriumNet < 0 ? red : neutral);
-        SetText(energyText, $"{energyNet:+#;-#;0} energy/sec", energyNet > 0 ? green : energyNet < 0 ? red : neutral);
+        SetResourceRowVisible(false);
+        SetOptionalText(coriumText, $"Corium: {coriumNet:+#;-#;0} /s", GetNetColor(coriumNet));
+        SetOptionalText(energyText, $"Energie: {energyNet:+#;-#;0} /s", GetNetColor(energyNet));
         bool found = ShowInspectorData(data);
 
         MarkObject(building.transform, building.SelectionScale);
@@ -259,11 +318,13 @@ public class Inspector : MonoBehaviour
         selectedTroop = null;
         selectedBuilding = null;
 
-        // Surovina nemá životy, energii ani cenu
+        // Surovina nemá životy, energii ani cenu – místo nich ukážeme řádek s coriem
         SetText(healthText, string.Empty, neutral);
-        SetText(energyText, string.Empty, neutral);
+        SetOptionalText(coriumText, string.Empty, neutral);
+        SetOptionalText(energyText, string.Empty, neutral);
         SetText(costText, string.Empty, neutral);
         ClearExtraTexts();
+        SetResourceRowVisible(true);
 
         InspectorData data = FindResourceData(resource.Type);
         bool found = ShowInspectorData(data);
@@ -305,7 +366,44 @@ public class Inspector : MonoBehaviour
         else if (amount >= max)
             color = green;
 
-        SetText(coriumText, $"{amount} / {max} korium", color);
+        SetText(resourceAmountText, $"{amount} / {max}", color);
+    }
+
+    /// <summary>
+    /// Zapne nebo vypne řádek s coriem suroviny (ikona krystalu + množství).
+    /// </summary>
+    private void SetResourceRowVisible(bool visible)
+    {
+        if (resourceRow == null) return;
+        if (resourceRow.activeSelf != visible) resourceRow.SetActive(visible);
+    }
+
+    /// <summary>
+    /// Ikony srdíčka a ceny ukážeme jen tehdy, když vedle nich je nějaký text.
+    /// </summary>
+    private void UpdateStatIcons()
+    {
+        SetIconVisible(healthIcon, HasText(healthText));
+        SetIconVisible(costIcon, HasText(costText));
+    }
+
+    private void SetIconVisible(Image icon, bool visible)
+    {
+        if (icon == null) return;
+        if (icon.gameObject.activeSelf != visible) icon.gameObject.SetActive(visible);
+    }
+
+    private bool HasText(TMP_Text text)
+    {
+        return text != null && !string.IsNullOrEmpty(text.text);
+    }
+
+    /// <summary>Zelená pro zisk, červená pro ztrátu, jinak neutrální barva.</summary>
+    private Color GetNetColor(int value)
+    {
+        if (value > 0) return green;
+        if (value < 0) return red;
+        return neutral;
     }
 
     /// <summary>
@@ -349,6 +447,7 @@ public class Inspector : MonoBehaviour
         // Prefab není ve hře – kroužek pod ním nemá smysl
         markedObject = null;
         selectedBuilding = null;
+        showingLiveBuilding = false;
         SetText(healthText, buildingPrefab.MaxHealth.ToString(), neutral);
         SetText(costText, buildingPrefab.RequiredCorium.ToString(), neutral);
     }
@@ -406,6 +505,7 @@ public class Inspector : MonoBehaviour
         selectedBuilding = null;
         selectedResource = null;
         markedObject = null;
+        showingLiveBuilding = false;
         if (nameText != null)
             nameText.text = string.Empty;
 
@@ -419,10 +519,11 @@ public class Inspector : MonoBehaviour
         }
 
         SetText(healthText, string.Empty, neutral);
-        SetText(coriumText, string.Empty, neutral);
-        SetText(energyText, string.Empty, neutral);
+        SetOptionalText(coriumText, string.Empty, neutral);
+        SetOptionalText(energyText, string.Empty, neutral);
         SetText(costText, string.Empty, neutral);
         ClearExtraTexts();
+        SetResourceRowVisible(false);
         InspectorPanel.SetActive(false);
     }
 

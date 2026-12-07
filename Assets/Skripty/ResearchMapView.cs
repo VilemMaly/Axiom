@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 
 /// <summary>
 /// Mapa výzkumů: kolečkem myši se přibližuje a oddaluje (ke kurzoru),
-/// tažením levým tlačítkem po prázdném místě se mapa posouvá.
+/// tažením se stisknutým kolečkem se mapa posouvá.
 /// Patří na objekt s průhledným Image (aby chytal myš), obsah je jeho potomek.
 /// </summary>
 public class ResearchMapView : MonoBehaviour, IDragHandler, IScrollHandler
@@ -38,12 +38,12 @@ public class ResearchMapView : MonoBehaviour, IDragHandler, IScrollHandler
     }
 
     /// <summary>
-    /// Tažení levým tlačítkem posouvá mapu přesně s kurzorem.
+    /// Tažení se stisknutým kolečkem posouvá mapu přesně s kurzorem.
     /// </summary>
     public void OnDrag(PointerEventData eventData)
     {
         if (content == null) return;
-        if (eventData.button != PointerEventData.InputButton.Left) return;
+        if (eventData.button != PointerEventData.InputButton.Middle) return;
 
         // Pozice kurzoru teď a v minulém snímku, převedené do souřadnic mapy.
         RectTransform area = (RectTransform)content.parent;

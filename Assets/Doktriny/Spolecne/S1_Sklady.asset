@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42f52843fe5131744ac00dc09b89cb36, type: 3}
+  m_Name: S1_Sklady
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
+  researchId: 2
+  displayName: Sklady
+  description: "Odemkne sklad coria (Storage) a baterii, kter\xE9 zvy\u0161uj\xED
+    maxim\xE1ln\xED kapacitu coria a energie."
+  icon: {fileID: 21300000, guid: a08aa4b470e53c64bb4ae180bd4bfb22, type: 3}
+  previewPrefab: {fileID: 0}
+  coriumCost: 150
+  researchTime: 20
+  energyPerSecond: 2
+  requiredResearches:
+  - {fileID: 11400000, guid: e87aea2c0392a7949a49455a25672eb1, type: 2}
+  upgrades: []
+  unlockedTroops: 
+  unlockedBuildings: 0900000002000000

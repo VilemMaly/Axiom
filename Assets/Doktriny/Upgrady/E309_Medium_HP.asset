@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bee5fc344fd3c1f4493ebfc630d1c04d, type: 3}
+  m_Name: E309_Medium_HP
+  m_EditorClassIdentifier: Assembly-CSharp::UpgradeDefinition
+  upgradeId: E309_Medium_HP
+  displayName: "Medium +20 % \u017Eivot\u016F"
+  description: "Medium +20 % \u017Eivot\u016F"
+  icon: {fileID: 21300000, guid: aab18995f75ee8e4285ec91fbdb020c5, type: 3}
+  previewPrefab: {fileID: 0}
+  targetType: 0
+  troopType: 5
+  buildingType: 0
+  buildingTierUpgrade: 0
+  buildingUpgradeTier: 1
+  statType: 0
+  value: 20
+  valueType: 1

@@ -12,10 +12,27 @@ public class BuildingMaterial : NetworkBehaviour
     [SerializeField] Material orange;
     [SerializeField] Material blue;
 
+    [Header("Animace stavění")]
+    [Tooltip("Kolik procent výšky model vyjede za sekundu. Menší číslo = pomalejší, plynulejší stavba.")]
+    [SerializeField] private float riseSpeedPercent = 20f;
+    [Tooltip("Jak moc se model při vyjíždění třese do stran (ve světových jednotkách).")]
+    [SerializeField] private float shakeStrength = 0.06f;
+    [Tooltip("O kolik se model na konci stavby krátce zvětší (0.06 = o 6 %).")]
+    [SerializeField] private float finishPopScale = 0.06f;
+    [Tooltip("Jak dlouho trvá poskočení na konci stavby.")]
+    [SerializeField] private float finishPopDuration = 0.35f;
+
     private Renderer[] modelRenderers;
     private Vector3 normalLocalPosition;
+    private Vector3 normalLocalScale;
     private float modelHeight;
     private bool modelBuildDataInitialized;
+
+    // Procenta, která poslal server, a procenta, která jsou právě vidět
+    private bool hasBuildPercent;
+    private float targetPercent = 100f;
+    private float shownPercent = 100f;
+    private float popTimer = -1f;
 
     public override void OnNetworkSpawn()
     {
@@ -54,6 +71,7 @@ public class BuildingMaterial : NetworkBehaviour
             }
 
         normalLocalPosition = model.transform.localPosition;
+        normalLocalScale = model.transform.localScale;
         modelRenderers = model.GetComponentsInChildren<Renderer>(true);
 
         if (modelRenderers.Length == 0)
@@ -99,12 +117,79 @@ public class BuildingMaterial : NetworkBehaviour
             }
 
         percent = Mathf.Clamp(percent, 0, 100);
-        float fractionAboveGround = percent / 100f;
-        float distanceToLower = modelHeight * (1f - fractionAboveGround);
+        targetPercent = percent;
+
+        // První hodnota (právě položená nebo už hotová budova) se nastaví hned, bez animace
+        if (!hasBuildPercent)
+        {
+            hasBuildPercent = true;
+            shownPercent = percent;
+            ApplyModelHeight(shownPercent, 0f);
+        }
+    }
+
+    /// <summary>
+    /// Plynule posouvá model nahoru k procentům, která poslal server.
+    /// Jen vzhled – o postupu stavby dál rozhoduje server.
+    /// </summary>
+    private void Update()
+    {
+        if (model == null || !hasBuildPercent || modelHeight <= 0f) return;
+
+        if (shownPercent < targetPercent)
+        {
+            shownPercent = Mathf.MoveTowards(shownPercent, targetPercent, riseSpeedPercent * Time.deltaTime);
+
+            // Při vyjíždění se model lehce třese, jako by se stavěl
+            float shake = Mathf.Sin(Time.time * 45f) * shakeStrength;
+            ApplyModelHeight(shownPercent, shake);
+
+            // Dojel nahoru – spustíme poskočení
+            if (shownPercent >= 100f)
+            {
+                ApplyModelHeight(100f, 0f);
+                popTimer = 0f;
+            }
+        }
+        else if (shownPercent > targetPercent)
+        {
+            // Pokles (např. oprava hodnoty ze serveru) bez animace
+            shownPercent = targetPercent;
+            ApplyModelHeight(shownPercent, 0f);
+        }
+
+        UpdateFinishPop();
+    }
+
+    /// <summary>
+    /// Posune model tak, aby daná část jeho výšky byla nad zemí.
+    /// </summary>
+    private void ApplyModelHeight(float percent, float sideOffset)
+    {
+        float distanceToLower = modelHeight * (1f - percent / 100f);
 
         // Používáme původní pozici, aby se posun při opakovaném volání nesčítal.
-        model.transform.localPosition = normalLocalPosition + Vector3.down * distanceToLower;
-        Debug.Log($"[BuildingMaterial] Výška modelu nad zemí nastavena na {percent} procent");
+        model.transform.localPosition = normalLocalPosition + Vector3.down * distanceToLower + Vector3.right * sideOffset;
+    }
+
+    /// <summary>
+    /// Na konci stavby se model krátce zvětší a vrátí zpátky.
+    /// </summary>
+    private void UpdateFinishPop()
+    {
+        if (popTimer < 0f) return;
+
+        popTimer += Time.deltaTime;
+        float t = Mathf.Clamp01(popTimer / finishPopDuration);
+        // Sinus jde 0 -> 1 -> 0, takže model naroste a zase se vrátí
+        float grow = Mathf.Sin(t * Mathf.PI) * finishPopScale;
+        model.transform.localScale = normalLocalScale * (1f + grow);
+
+        if (t >= 1f)
+        {
+            model.transform.localScale = normalLocalScale;
+            popTimer = -1f;
+        }
     }
 
     // Ghost není síťový objekt, proto ho inicializuje placement controller přímo.
@@ -190,10 +275,5 @@ public class BuildingMaterial : NetworkBehaviour
                 modelRenderer.materials = materials;
             }
         }
-    }
-
-    void Update()
-    {
-
     }
 }

@@ -142,6 +142,11 @@ public abstract class Building : NetworkBehaviour, IDamageable
     public int scrapDropped;
     public GameObject scrapPrefab;
 
+    // Budovu zboural hráč sám (tlačítko Zničit / klávesa Q).
+    // Pak se scrap počítá podle procent stavby, ne podle wasEverBuilt.
+    private bool wasDemolished;
+    private int demolishScrapAmount;
+
     public void ReceiveCorium(int amount)
     {
         StoredCorium.Value += amount;
@@ -315,7 +320,13 @@ public abstract class Building : NetworkBehaviour, IDamageable
             else
                 Debug.LogWarning($"[Building-DIAG] {name} nenašel BuildingInteractor na vlastním PlayerObjectu.");
         }
-        if(IsServer && wasEverBuilt)
+        if (IsServer && wasDemolished)
+        {
+            // 0 % postavené budovy = žádný scrap
+            if (demolishScrapAmount > 0 && scrapPrefab != null)
+                SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, demolishScrapAmount);
+        }
+        else if(IsServer && wasEverBuilt)
         {
             SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, scrapDropped);
         }
@@ -812,6 +823,72 @@ public abstract class Building : NetworkBehaviour, IDamageable
             Health.Value -= damage;
             NotifyUnderAttack();
         }
+    }
+
+    // ============================================================
+    // ZBOURÁNÍ BUDOVY HRÁČEM
+    // ============================================================
+
+    /// <summary>
+    /// Kolik procent budovy je postavené (0–100). Hotová budova má vždy 100.
+    /// </summary>
+    public int GetBuildPercent()
+    {
+        if (IsConstructionComplete.Value) return 100;
+        if (RequiredCorium <= 0) return 100;
+
+        int percent = StoredCorium.Value * 100 / RequiredCorium;
+        if (percent > 100) percent = 100;
+        return percent;
+    }
+
+    /// <summary>
+    /// Smí hráč tuhle budovu zbourat? Jen svoji a ne Core (bez Core by hráč prohrál).
+    /// </summary>
+    public bool CanBeDemolished()
+    {
+        if (!IsSpawned) return false;
+        if (Type == BuildingType.Core) return false;
+        return IsMine();
+    }
+
+    /// <summary>
+    /// Klient žádá o zbourání budovy. Server zkontroluje, že budova patří tomu, kdo žádá.
+    /// </summary>
+    [ServerRpc(RequireOwnership = false)]
+    public void RequestDemolishServerRpc(ServerRpcParams rpcParams = default)
+    {
+        ulong senderId = rpcParams.Receive.SenderClientId;
+        if (IsAi || senderId != OwnerClientId)
+        {
+            Debug.LogWarning($"[Building] Klient {senderId} nesmí zbourat cizí budovu {Type}.");
+            return;
+        }
+
+        if (Type == BuildingType.Core) return;
+
+        Demolish();
+    }
+
+    /// <summary>
+    /// Zbourá budovu. Scrap = scrapDropped × procenta stavby (0 % = žádný scrap).
+    /// Volá jen server.
+    /// </summary>
+    public void Demolish()
+    {
+        if (!IsServer || IsDestroyed) return;
+        if (!NetworkObject.IsSpawned) return;
+
+        int percent = GetBuildPercent();
+        demolishScrapAmount = scrapDropped * percent / 100;
+        wasDemolished = true;
+
+        // Stejně jako u zničení – ať ji nic dalšího už nepoškodí
+        IsDestroyed = true;
+        Health.Value = 0;
+
+        Debug.Log($"[Building] {Type} zbourána hráčem ({percent} % postavená, scrap {demolishScrapAmount}).");
+        NetworkObject.Despawn();
     }
 
     protected virtual void DestroyBuilding()

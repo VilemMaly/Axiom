@@ -20,6 +20,16 @@ public class GameSpawner : NetworkBehaviour
     [SerializeField] Camera minimapCamera;
     [SerializeField] LayerMask placementLayerMask;
 
+    [Header("Hra pro jednoho hráče")]
+    [Tooltip("Zapnuto = spawne se jen hráč 1 (např. testovací scéna bitvy, kde se na nikoho nečeká).")]
+    [SerializeField] private bool singlePlayer = false;
+
+    [Header("Konec hry")]
+    [Tooltip("Scéna se statistikami, která se načte po konci hry.")]
+    [SerializeField] private string statsSceneName = "Stats";
+    [Tooltip("Za kolik sekund po konci hry se vypne síť (aby zpráva o výsledku stihla dojít ke klientům).")]
+    [SerializeField] private float shutdownDelay = 0.5f;
+
     public override void OnNetworkSpawn()
     {
         // Every client (and the server) subscribes locally so a click on THIS
@@ -116,12 +126,15 @@ public class GameSpawner : NetworkBehaviour
         p1.GetComponent<NetworkObject>().SpawnAsPlayerObject(0);
         p1.GetComponent<BuildingInteractor>().lostGame += endGame;
 
+        // Druhý hráč v testu není připojený, takže jeho objekt nevytváříme
+        if (singlePlayer) return;
+
         var p2 = Instantiate(playerPrefab, spawn2.position, Quaternion.identity);
         p2.GetComponent<NetworkObject>().SpawnAsPlayerObject(1);
         p2.GetComponent<BuildingInteractor>().lostGame += endGame;
     }
 
-    public void endGame(ulong lostPlayerId)
+    public void endGame(ulong lostPlayerId, GameEndReason reason)
     {
         NetworkManager networkManager = NetworkManager.Singleton;
 
@@ -140,11 +153,82 @@ public class GameSpawner : NetworkBehaviour
             return;
 
         gameEnding = true;
-        Debug.Log($"[GameSpawner] Hráč {lostPlayerId} prohrál, ukončuji hru.");
+        Debug.Log($"[GameSpawner] Hráč {lostPlayerId} prohrál ({reason}), ukončuji hru.");
 
-        // Síť vypneme. Klienti se tím odpojí a každý (i host) si pak
-        // v HandleClientStopped sám načte menu.
-        networkManager.Shutdown();
+        // Nejdřív všem pošleme, kdo prohrál – každý si uloží svoje statistiky
+        GameEndedClientRpc(lostPlayerId, reason);
+
+        // Síť vypneme až za chvilku, aby zpráva stihla dojít i ke klientovi.
+        // Klienti se pak odpojí a každý (i host) si v HandleClientStopped načte scénu Stats.
+        StartCoroutine(ShutdownAfterDelay());
+    }
+
+    private System.Collections.IEnumerator ShutdownAfterDelay()
+    {
+        yield return new WaitForSecondsRealtime(shutdownDelay);
+
+        NetworkManager networkManager = NetworkManager.Singleton;
+        if (networkManager != null && networkManager.IsListening && !networkManager.ShutdownInProgress)
+            networkManager.Shutdown();
+    }
+
+    /// <summary>
+    /// U každého hráče: uloží výsledek hry a jeho vlastní statistiky do GameStats,
+    /// aby je po vypnutí sítě mohla ukázat scéna Stats.
+    /// </summary>
+    [ClientRpc]
+    private void GameEndedClientRpc(ulong lostPlayerId, GameEndReason reason)
+    {
+        ulong localId = NetworkManager.Singleton.LocalClientId;
+        ulong winnerId = lostPlayerId == 0 ? 1UL : 0UL;
+
+        GameStats stats = GameStats.GetOrCreate();
+        stats.LocalPlayerWon = localId != lostPlayerId;
+        // Hráči se v UI číslují od 1 (klient 0 = Hráč 1)
+        stats.WinnerPlayerNumber = (int)winnerId + 1;
+        stats.Reason = GetEndReasonText(reason, (int)lostPlayerId + 1);
+        stats.GameLengthSeconds = Time.timeSinceLevelLoad;
+
+        FillLocalPlayerStats(stats);
+        Debug.Log($"[GameSpawner] Hra skončila, vyhrál hráč {stats.WinnerPlayerNumber}. Statistiky uloženy.");
+    }
+
+    /// <summary>
+    /// Přečte suroviny, výzkumy a doktrínu z hráče na tomto počítači.
+    /// </summary>
+    private void FillLocalPlayerStats(GameStats stats)
+    {
+        if (NetworkManager.Singleton.LocalClient == null) return;
+        NetworkObject playerObject = NetworkManager.Singleton.LocalClient.PlayerObject;
+        if (playerObject == null) return;
+
+        PlayerResources resources = playerObject.GetComponent<PlayerResources>();
+        if (resources != null)
+        {
+            stats.Corium = resources.Corium.Value;
+            stats.Energy = resources.Energy.Value;
+        }
+
+        PlayerTechnology technology = playerObject.GetComponent<PlayerTechnology>();
+        if (technology != null)
+        {
+            stats.UnlockedResearchCount = technology.unlockedResearches.Count;
+
+            stats.DoctrineName = "Žádná";
+            if (technology.SelectedDoctrineValue != DoctrineType.None)
+            {
+                DoctrineDefinition doctrine = technology.GetDoctrine(technology.SelectedDoctrineValue);
+                if (doctrine != null) stats.DoctrineName = doctrine.DisplayName;
+            }
+        }
+    }
+
+    private string GetEndReasonText(GameEndReason reason, int lostPlayerNumber)
+    {
+        if (reason == GameEndReason.Surrender)
+            return $"Hráč {lostPlayerNumber} se vzdal";
+
+        return $"Hlavní budova hráče {lostPlayerNumber} byla zničena";
     }
 
     /// <summary>
@@ -171,8 +255,12 @@ public class GameSpawner : NetworkBehaviour
             Destroy(networkManager.gameObject);
         }
 
-        // Obyčejné načtení scény - síť už neběží, Netcode SceneManager použít nejde
-        SceneManager.LoadScene("Menu", LoadSceneMode.Single);
+        // Obyčejné načtení scény - síť už neběží, Netcode SceneManager použít nejde.
+        // Když hra normálně skončila, máme statistiky a ukážeme scénu Stats, jinak rovnou menu.
+        if (FindFirstObjectByType<GameStats>() != null)
+            SceneManager.LoadScene(statsSceneName, LoadSceneMode.Single);
+        else
+            SceneManager.LoadScene("Menu", LoadSceneMode.Single);
     }
 
     private void OnApplicationQuit()

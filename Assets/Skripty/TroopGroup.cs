@@ -140,7 +140,7 @@ public class TroopGroup : MonoBehaviour
         else if (Task == TroopGroupTask.Patrol) State = TroopGroupState.Patrolling;
         else State = TroopGroupState.Idle;
 
-        Debug.Log($"[TroopGroup] Skupina {groupId} přišla o všechny jednotky, rozkaz {Task} zůstává.");
+        Debug.Log($"[TroopGroup] Skupina {GetGroupLetter()} přišla o všechny jednotky, rozkaz {Task} zůstává.");
     }
 
     /// <summary>Zapamatuje si jednotku, která se má do daného slotu doplnit.</summary>
@@ -276,7 +276,7 @@ public class TroopGroup : MonoBehaviour
     /// </summary>
     public void SetPatrol(Vector3 start, Vector3 end)
     {
-        Debug.Log($"[TroopGroup] Skupina {groupId} hlídkuje mezi {start} a {end}");
+        Debug.Log($"[TroopGroup] Skupina {GetGroupLetter()} hlídkuje mezi {start} a {end}");
         if (owner != null) owner.RequestPatrolOrder(this, start, end);
         StopAll();
         Task = TroopGroupTask.Patrol;
@@ -299,7 +299,7 @@ public class TroopGroup : MonoBehaviour
     /// </summary>
     public void SetHarvestPoints(Vector3 harvestPoint, Vector3 depositPoint)
     {
-        Debug.Log($"[TroopGroup] Skupina {groupId} těží u {harvestPoint} a vykládá u {depositPoint}");
+        Debug.Log($"[TroopGroup] Skupina {GetGroupLetter()} těží u {harvestPoint} a vykládá u {depositPoint}");
         if (owner != null) owner.RequestHarvestOrder(this, harvestPoint, depositPoint);
         StopAll();
         Task = TroopGroupTask.Harvest;
@@ -602,14 +602,30 @@ public class TroopGroup : MonoBehaviour
 
     /// <summary>
     /// Skupinu někdo napadl – upozorní hráče (nejvýš jednou za attackNotifyCooldown).
+    /// Kliknutí na upozornění otevře panel jednotek s touto skupinou.
+    /// Volá se i z Troop.TakeDamage, takže zachytí každý zásah (střela, raketa, výbuch).
     /// </summary>
-    private void NotifyUnderAttack()
+    internal void NotifyUnderAttack()
     {
         if (Time.time < nextAttackNotifyTime) return;
         nextAttackNotifyTime = Time.time + attackNotifyCooldown;
 
-        NotifyOwner(HudNotifications.Create(NotificationType.Danger,
-            "Varování", $"Vaše skupina {groupId} je pod útokem!"));
+        HudNotification notification = HudNotifications.Create(NotificationType.Danger,
+            "Skupina pod útokem", $"Nepřítel útočí na skupinu {GetGroupLetter()}! Klikni pro otevření skupiny.");
+        notification.Key = "group_attack_" + groupId;
+        NotifyOwner(notification);
+    }
+
+    /// <summary>
+    /// Písmeno skupiny, jak ho hráč vidí na tlačítkách (1 = A, 2 = B, ...).
+    /// </summary>
+    private string GetGroupLetter()
+    {
+        if (groupId == 1) return "A";
+        if (groupId == 2) return "B";
+        if (groupId == 3) return "C";
+        if (groupId == 4) return "D";
+        return groupId.ToString();
     }
 
     /// <summary>
@@ -636,7 +652,7 @@ public class TroopGroup : MonoBehaviour
 
                 nextSpottedNotifyTime = Time.time + spottedNotifyCooldown;
                 NotifyOwner(HudNotifications.Create(NotificationType.Warning,
-                    "Nepřítel na dohled", $"Skupina {groupId} vidí nepřátelskou skupinu."));
+                    "Nepřítel na dohled", $"Skupina {GetGroupLetter()} vidí nepřátelskou skupinu."));
                 return;
             }
         }
@@ -659,7 +675,7 @@ public class TroopGroup : MonoBehaviour
         if (anyAlive)
         {
             notification = HudNotifications.Create(NotificationType.Warning,
-                "Ztráta jednotky", $"Skupina {groupId} přišla o jednotku {deadTroop.Type}.");
+                "Ztráta jednotky", $"Skupina {GetGroupLetter()} přišla o jednotku {deadTroop.Type}.");
             // Více padlých v jedné bitvě = jedno upozornění
             notification.Key = "unit_lost_" + groupId;
             notification.Cooldown = 10f;
@@ -667,7 +683,7 @@ public class TroopGroup : MonoBehaviour
         else
         {
             notification = HudNotifications.Create(NotificationType.Danger,
-                "Skupina zničena", $"Skupina {groupId} přišla o všechny jednotky.");
+                "Skupina zničena", $"Skupina {GetGroupLetter()} přišla o všechny jednotky.");
             notification.Key = "group_destroyed_" + groupId;
         }
         NotifyOwner(notification);

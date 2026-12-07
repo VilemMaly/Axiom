@@ -257,9 +257,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RadarTroop
   ShowTopMostFoldoutHeaderGroup: 1
   Type: 7
-  MaxHealth: 65
-  Cost: 160
-  SightRange: 36
+  MaxHealth: 90
+  Cost: 200
+  SightRange: 40
   WorkRange: 0
   RepairCoriumPerSecond: 0
   HarvestCoriumPerSecond: 0
@@ -268,6 +268,7 @@ MonoBehaviour:
   Damage: 0
   AttackRange: 0
   AttackSpeed: 0
+  SelectionScale: 1
   CanAttackAir: 0
   IsAirUnit: 0
   currentVisibility: {fileID: 365583955660702408}
@@ -296,8 +297,18 @@ MonoBehaviour:
   Animator: {fileID: 0}
   framePerUpdate: 10
   Kompenzace: 1
-  MaxTroopAmount: 5
+  MaxTroopAmount: 2
   TroopGroupId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: -1
+  TeamId:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 18446744073709551615
+  GroupSlotIndex:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -701,4 +712,3 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3097871445772514602, guid: 6233cb6f58ad58441a7f18b4d2e5b548, type: 3}
   m_PrefabInstance: {fileID: 8531762650169755225}
   m_PrefabAsset: {fileID: 0}
-

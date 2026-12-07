@@ -4,6 +4,7 @@ using Unity.Netcode;
 using Unity.Services.Matchmaker.Models;
 using Unity.VisualScripting;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 public class ResearchUiController : NetworkBehaviour
@@ -43,7 +44,33 @@ public class ResearchUiController : NetworkBehaviour
     private bool isVisible = false;
     private PlayerTechnology playerTechnology;
     private readonly List<ResearchPopup> researchPopups = new List<ResearchPopup>();
-    
+
+    // Ikona cheat doktríny v menu (null, když hráč cheat doktrínu nemá)
+    private GameObject cheatDoctrineIcon;
+    private bool cheatDoctrineShown = false;
+
+    private void Update()
+    {
+        // Klávesy čte jen hráč, kterému menu patří
+        if (!IsOwner) return;
+        if (Keyboard.current == null) return;
+
+        if (Keyboard.current.numpadMultiplyKey.wasPressedThisFrame)
+            ShowCheatDoctrine();
+    }
+
+    /// <summary>
+    /// Ukáže v menu skrytou cheat doktrínu (jen pro testování).
+    /// </summary>
+    private void ShowCheatDoctrine()
+    {
+        if (cheatDoctrineIcon == null || cheatDoctrineShown) return;
+
+        cheatDoctrineShown = true;
+        cheatDoctrineIcon.SetActive(true);
+        Debug.Log("[ResearchUiController] Cheat doktrína je odkrytá");
+    }
+
     private void Start()
     {
         playerTechnology = GetComponent<PlayerTechnology>();
@@ -65,6 +92,13 @@ foreach (DoctrineDefinition doctrine in playerTechnology.Doctrines)
         continue;
 
     GameObject spawnedDoctrine = Instantiate(doctrinePrefab, uiPanel);
+
+    // Cheat doktrína je na začátku skrytá, ukáže se až klávesou * (viz Update)
+    if (doctrine.DoctrineType == DoctrineType.Cheat)
+    {
+        cheatDoctrineIcon = spawnedDoctrine;
+        spawnedDoctrine.SetActive(false);
+    }
 
     RectTransform rect = spawnedDoctrine.GetComponent<RectTransform>();
 
@@ -109,6 +143,10 @@ foreach (DoctrineDefinition doctrine in playerTechnology.Doctrines)
     {
         foreach (Transform child in uiPanel)
         {
+            // Skrytou cheat doktrínu neukazovat, dokud ji hráč neodkryl
+            if (child.gameObject == cheatDoctrineIcon && !cheatDoctrineShown)
+                continue;
+
             child.GameObject().SetActive(true);
         }
     }

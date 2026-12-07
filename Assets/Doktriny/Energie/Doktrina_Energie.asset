@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd3bd315ee3d84640a6033cd83db6dff, type: 3}
+  m_Name: Doktrina_Energie
+  m_EditorClassIdentifier: Assembly-CSharp::DoctrineDefinition
+  doctrineId: energy
+  displayName: Energie
+  description: "P\u0159et\xED\u017Een\xED. Brzk\xE9 letectvo, t\u011B\u017Ek\xE9
+    bombard\xE9ry a siln\xE9 energetick\xE9 zbran\u011B. V\xFDzkum je levn\xFD v
+    coriu, ale bere hodn\u011B energie."
+  icon: {fileID: 21300000, guid: d74e827499380b942a459e04499eda26, type: 3}
+  previewPrefab: {fileID: 0}
+  doctrineType: 2
+  researches:
+  - {fileID: 11400000, guid: e87aea2c0392a7949a49455a25672eb1, type: 2}
+  - {fileID: 11400000, guid: d1f77c3515baec241bac4d776b12fb3b, type: 2}
+  - {fileID: 11400000, guid: 3a768327edd2235458af40ba174338e5, type: 2}
+  - {fileID: 11400000, guid: c9e026a962794994b965aa582bce1989, type: 2}
+  - {fileID: 11400000, guid: 131bdf33aff96224e933459f42e45987, type: 2}
+  - {fileID: 11400000, guid: 4e7ce8251df12c34195f8e5c03a7491d, type: 2}
+  - {fileID: 11400000, guid: f05a37cf4d892b84eaa50674570d7a40, type: 2}
+  - {fileID: 11400000, guid: e45db99a904b93a428b8c3d572a26d52, type: 2}
+  - {fileID: 11400000, guid: d4a26a857a93f6746aa0f614a2fb4e2e, type: 2}
+  - {fileID: 11400000, guid: 700cc9c4a2a5f5044a48c3ffc78eefc9, type: 2}
+  - {fileID: 11400000, guid: 0b5afed185f993547b0e17088f18f11c, type: 2}
+  - {fileID: 11400000, guid: 2b617319ef1282d4187b8a55516a7833, type: 2}
+  - {fileID: 11400000, guid: 8e214d68ce19b5344a0dba7b1b16e1a8, type: 2}
+  - {fileID: 11400000, guid: 42ac3a7a9476d23418895472115ddf90, type: 2}
+  - {fileID: 11400000, guid: 06b9dfe6ca1be554fbfbec9fcea6ea68, type: 2}
+  - {fileID: 11400000, guid: c11db6ae5ddf6984388c6243bcd374f0, type: 2}
+  - {fileID: 11400000, guid: dcfaa86c7407226479925463e9ef2a5f, type: 2}
+  - {fileID: 11400000, guid: fe2c9a4a013a01044bdd493efa8ab81d, type: 2}

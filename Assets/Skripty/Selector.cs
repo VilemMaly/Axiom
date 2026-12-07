@@ -388,6 +388,37 @@ private void Update()
     {
         UpdateSelectionBoxVisual(boxFirstPoint, currentPoint);
     }
+
+    // Klávesa Q zbourá budovu pod myší
+    if (Keyboard.current != null && Keyboard.current.qKey.wasPressedThisFrame)
+        DemolishBuildingUnderMouse();
+}
+
+/// <summary>
+/// Najde budovu pod myší a pokusí se ji zbourat.
+/// </summary>
+private void DemolishBuildingUnderMouse()
+{
+    if (IsPointerOverUI()) return;
+
+    RaycastHit hit;
+    if (!Physics.Raycast(GetMouseRay(), out hit, maxRaycastDistance, buildingLayer)) return;
+
+    Building building = hit.collider.GetComponentInParent<Building>();
+    DemolishBuilding(building);
+}
+
+/// <summary>
+/// Pošle serveru žádost o zbourání budovy (jen vlastní, ne Core) a zruší výběr.
+/// Volá to klávesa Q i tlačítko Zničit v inspektoru.
+/// </summary>
+public void DemolishBuilding(Building building)
+{
+    if (building == null) return;
+    if (!building.CanBeDemolished()) return;
+
+    building.RequestDemolishServerRpc();
+    Deselect();
 }
 
 private void UpdateInspectorHover()
@@ -420,6 +451,10 @@ private void UpdateInspectorHover()
         building = null;
     if (troop != null && !troop.IsMine() && !troop.isVisible.Value)
         troop = null;
+
+    // Pod myší nic není – inspektor ukazuje budovu vybranou levým kliknutím
+    if (building == null && troop == null && resource == null && selectedBuilding != null)
+        building = selectedBuilding;
 
     if (building == hoveredBuilding && troop == hoveredTroop && resource == hoveredResource)
         return;

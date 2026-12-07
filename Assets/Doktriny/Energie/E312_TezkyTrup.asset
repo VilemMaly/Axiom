@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42f52843fe5131744ac00dc09b89cb36, type: 3}
+  m_Name: E312_TezkyTrup
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
+  researchId: 312
+  displayName: "T\u011B\u017Ek\xFD trup"
+  description: "Medium m\xE1 o 30 % v\xEDc \u017Eivot\u016F."
+  icon: {fileID: 21300000, guid: aab18995f75ee8e4285ec91fbdb020c5, type: 3}
+  previewPrefab: {fileID: 0}
+  coriumCost: 700
+  researchTime: 80
+  energyPerSecond: 12
+  requiredResearches:
+  - {fileID: 11400000, guid: 700cc9c4a2a5f5044a48c3ffc78eefc9, type: 2}
+  upgrades:
+  - {fileID: 11400000, guid: 8cf23a775a53915478084343a74761c5, type: 2}
+  unlockedTroops: 
+  unlockedBuildings: 

@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd3bd315ee3d84640a6033cd83db6dff, type: 3}
+  m_Name: Doktrina_Zelezo
+  m_EditorClassIdentifier: Assembly-CSharp::DoctrineDefinition
+  doctrineId: iron
+  displayName: "\u017Delezo"
+  description: "Ocelov\xE1 p\u011Bst. Tanky d\u0159\xEDv ne\u017E ostatn\xED, odoln\xE1
+    pozemn\xED arm\xE1da a raketomety na obl\xE9h\xE1n\xED. Letectvo a\u017E na \xFApln\xE9m
+    konci."
+  icon: {fileID: -1793273040, guid: 5054274a45f47ae4f8634f4fb74b4fc1, type: 3}
+  previewPrefab: {fileID: 0}
+  doctrineType: 0
+  researches:
+  - {fileID: 11400000, guid: e87aea2c0392a7949a49455a25672eb1, type: 2}
+  - {fileID: 11400000, guid: d1f77c3515baec241bac4d776b12fb3b, type: 2}
+  - {fileID: 11400000, guid: 3a768327edd2235458af40ba174338e5, type: 2}
+  - {fileID: 11400000, guid: c9e026a962794994b965aa582bce1989, type: 2}
+  - {fileID: 11400000, guid: e1864c87a44fab74cb1a8966529b80ce, type: 2}
+  - {fileID: 11400000, guid: e165d3a4405d64044b3fef5d4560899f, type: 2}
+  - {fileID: 11400000, guid: e5aaa100871d5ec46909d17770b25309, type: 2}
+  - {fileID: 11400000, guid: 411567a04bd7b7744b9d4576d61bca18, type: 2}
+  - {fileID: 11400000, guid: 1f8101edb0ab95d41ad03763d68182ea, type: 2}
+  - {fileID: 11400000, guid: 19e7e72e1de81b144b2b3eb8ddf2a77f, type: 2}
+  - {fileID: 11400000, guid: 365f81d8954180c44af3dd958ba85226, type: 2}
+  - {fileID: 11400000, guid: 2125aa74da78a45458563abae10e46ea, type: 2}
+  - {fileID: 11400000, guid: 79a4122626a7603488fa008a0c914fff, type: 2}
+  - {fileID: 11400000, guid: f01b3ddeccf076d4f820758855443106, type: 2}
+  - {fileID: 11400000, guid: 98307359a098e7b49b9f74d2b6e10ddd, type: 2}
+  - {fileID: 11400000, guid: 8c09bc96503dca54fb1458e826d73bee, type: 2}
+  - {fileID: 11400000, guid: ee92ebfda27da344e8cff3edb0de53be, type: 2}
+  - {fileID: 11400000, guid: 0ed3532958638c14a8a167ceed721b3a, type: 2}

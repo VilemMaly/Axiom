@@ -65,6 +65,17 @@ public class Cargo : Troop
     [SerializeField] private AudioSource transferAudioSource;
     private Transform transferParticleOriginalParent;
 
+    [Header("Laserový paprsek")]
+    [Tooltip("Prefab stálého paprsku (CargoLaser), který svítí k věci, kterou Cargo těží, staví nebo do které vykládá.")]
+    [SerializeField] private CargoLaser laserPrefab;
+    [Tooltip("Jak dlouho paprsek svítí po posledním předání coria. Předání je jednou za sekundu, " +
+             "takže hodnota přes 1 s znamená, že paprsek při práci svítí bez přerušení.")]
+    [SerializeField] private float laserHoldTime = 1.3f;
+    private CargoLaser laser;
+    // Kdy a kam naposledy proběhlo předání coria (zjištěno z PlayTransferEffectClientRpc)
+    private float lastTransferTime = -100f;
+    private Vector3 laserTarget;
+
     public NetworkVariable<bool> IsHarvesting = new(writePerm: NetworkVariableWritePermission.Server);
 
     public NetworkVariable<bool> IsDepositing = new(writePerm: NetworkVariableWritePermission.Server);
@@ -82,6 +93,8 @@ public class Cargo : Troop
             if (transferParticle.transform != transform && transferParticle.transform.IsChildOf(transform))
                 transferParticle.transform.SetParent(null, true);
         }
+        if (laserPrefab != null)
+            laser = Instantiate(laserPrefab, transform);
         if (IsServer)
             playerResources = NetworkManager.Singleton.ConnectedClients[OwnerClientId]
                 .PlayerObject.GetComponent<PlayerResources>();
@@ -109,6 +122,28 @@ public class Cargo : Troop
 
     private void LateUpdate()
     {
+        UpdateLaser();
+    }
+
+    /// <summary>
+    /// Paprsek svítí, dokud Cargo pracuje (předalo corium v posledních laserHoldTime sekundách)
+    /// a nejede. Řídí se zprávami ze serveru, takže ho všichni hráči vidí stejně.
+    /// </summary>
+    private void UpdateLaser()
+    {
+        if (laser == null) return;
+
+        bool working = Time.time - lastTransferTime < laserHoldTime;
+        bool moving = status.Value == Troop.State.moving;
+        if (!working || moving || !IsModelVisibleLocally())
+        {
+            laser.Hide();
+            return;
+        }
+
+        Vector3 origin = transform.position;
+        if (transferOrigin != null) origin = transferOrigin.position;
+        laser.Show(origin, laserTarget);
     }
 
     private void UpdateTurretAim()
@@ -237,16 +272,11 @@ public class Cargo : Troop
             return;
         }
 
-        if (transferParticle != null)
-        {
-            transferParticle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            Vector3 direction = destination - origin;
-            Quaternion rotation = direction.sqrMagnitude > 0.0001f
-                ? Quaternion.LookRotation(direction.normalized, Vector3.up)
-                : transferParticle.transform.rotation;
-            transferParticle.transform.SetPositionAndRotation(origin, rotation);
-            transferParticle.Play();
-        }
+        // Paprsek bude svítit k tomuto cíli (viz UpdateLaser)
+        lastTransferTime = Time.time;
+        laserTarget = destination;
+
+        // Starý efekt výstřelu (transferParticle) se už nepřehrává, nahradil ho laser
 
         if (transferAudioSource != null && transferSound != null)
             transferAudioSource.PlayOneShot(transferSound);

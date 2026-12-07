@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42f52843fe5131744ac00dc09b89cb36, type: 3}
+  m_Name: E310_RychlaMontaz
+  m_EditorClassIdentifier: Assembly-CSharp::ResearchDefinition
+  researchId: 310
+  displayName: "Rychl\xE1 mont\xE1\u017E"
+  description: "AirPort vyr\xE1b\xED o 40 % rychleji."
+  icon: {fileID: 21300000, guid: 10f6839a3f7c8594197bd9e0de13384f, type: 3}
+  previewPrefab: {fileID: 0}
+  coriumCost: 450
+  researchTime: 50
+  energyPerSecond: 8
+  requiredResearches:
+  - {fileID: 11400000, guid: e45db99a904b93a428b8c3d572a26d52, type: 2}
+  upgrades:
+  - {fileID: 11400000, guid: 1892c6860544a5948b029cf25d85de1c, type: 2}
+  unlockedTroops: 
+  unlockedBuildings: 

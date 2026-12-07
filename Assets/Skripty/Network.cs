@@ -30,6 +30,10 @@ public class Network : NetworkBehaviour
 
     [SerializeField] private Toggle localhostToggle;
 
+    [Header("Mapa")]
+    [Tooltip("Výběr mapy v menu – odsud se bere, kterou scénu načíst.")]
+    [SerializeField] private MapSelectMenu mapSelectMenu;
+
     public void SetLocalhostMode(bool value)
     {
         localhostMode = value;
@@ -85,6 +89,13 @@ public class Network : NetworkBehaviour
             return;
         }
 
+        // Testovací mapa je jen pro jednoho hráče – spustí se hned, bez Relay a bez čekání
+        if (mapSelectMenu != null && mapSelectMenu.SelectedIsSinglePlayer)
+        {
+            StartSinglePlayer();
+            return;
+        }
+
         if (localhostMode)
         {
             StartLocalHost();
@@ -93,6 +104,36 @@ public class Network : NetworkBehaviour
         {
             await StartRelayHost();
         }
+    }
+
+    // =========================================================
+    // SINGLE PLAYER (testovací scéna)
+    // =========================================================
+
+    private void StartSinglePlayer()
+    {
+        // Jen na tomto počítači, nikdo další se nepřipojuje
+        UnityTransport transport = NetworkManager.Singleton.GetComponent<UnityTransport>();
+        transport.SetConnectionData("127.0.0.1", 7777);
+
+        if (!NetworkManager.Singleton.StartHost())
+        {
+            Debug.LogError("[Network] Nepodařilo se spustit hru pro jednoho hráče.");
+            return;
+        }
+
+        string sceneName = mapSelectMenu.SelectedSceneName;
+        Debug.Log($"[Network] Spouštím mapu pro jednoho hráče: {sceneName}");
+        NetworkManager.Singleton.SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
+    }
+
+    /// <summary>
+    /// Název scény mapy, kterou hráč vybral v menu (výchozí Mapa2).
+    /// </summary>
+    private string GetSelectedSceneName()
+    {
+        if (mapSelectMenu == null) return "Mapa2";
+        return mapSelectMenu.SelectedSceneName;
     }
 
     // =========================================================
@@ -305,7 +346,7 @@ public class Network : NetworkBehaviour
         Debug.Log($"Client {clientId} connected.");
 
         NetworkManager.Singleton.SceneManager.LoadScene(
-            "Mapa2",
+            GetSelectedSceneName(),
             LoadSceneMode.Single
         );
     }

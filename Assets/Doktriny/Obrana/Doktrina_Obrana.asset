@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cd3bd315ee3d84640a6033cd83db6dff, type: 3}
+  m_Name: Doktrina_Obrana
+  m_EditorClassIdentifier: Assembly-CSharp::DoctrineDefinition
+  doctrineId: defense
+  displayName: Obrana
+  description: "Pevnost. Levn\xE9 v\u011B\u017Ee, miny, zdi a odst\u0159elova\u010Di.
+    Pozd\u011B siln\xE9 raketomety s velk\xFDm dost\u0159elem na proti\xFAtok."
+  icon: {fileID: 21300000, guid: a73aae0f7fa17e1448b09edbb6088b19, type: 3}
+  previewPrefab: {fileID: 0}
+  doctrineType: 3
+  researches:
+  - {fileID: 11400000, guid: e87aea2c0392a7949a49455a25672eb1, type: 2}
+  - {fileID: 11400000, guid: d1f77c3515baec241bac4d776b12fb3b, type: 2}
+  - {fileID: 11400000, guid: 3a768327edd2235458af40ba174338e5, type: 2}
+  - {fileID: 11400000, guid: c9e026a962794994b965aa582bce1989, type: 2}
+  - {fileID: 11400000, guid: bf8065e87f068a141944516fd947c4c2, type: 2}
+  - {fileID: 11400000, guid: 3868caa017952f34eba48bf3c9708e15, type: 2}
+  - {fileID: 11400000, guid: eb4cea40a8caa8f45b59364e6914bea1, type: 2}
+  - {fileID: 11400000, guid: ee849eb89c36ca44a93c896e2fe1e90e, type: 2}
+  - {fileID: 11400000, guid: f56400aadd313bc4185e280de239445f, type: 2}
+  - {fileID: 11400000, guid: 455f469aa69a9b34c81f746c15190d88, type: 2}
+  - {fileID: 11400000, guid: a6ce5d7dea30ffb44815be3095183db9, type: 2}
+  - {fileID: 11400000, guid: 9176353577d2fbc4ca463c1e19157c04, type: 2}
+  - {fileID: 11400000, guid: 49d7ba6a8141a884fbb033035c21275b, type: 2}
+  - {fileID: 11400000, guid: fedace4acc71b7d46aea3c9d0de2dad1, type: 2}
+  - {fileID: 11400000, guid: b321b549ef74bec4c9bda9ed0452f620, type: 2}
+  - {fileID: 11400000, guid: 2cb7b5ab36949174e8536b626cfe68e3, type: 2}
+  - {fileID: 11400000, guid: 756a1f247a9ccd542ad202bbd555ee30, type: 2}
+  - {fileID: 11400000, guid: 98e7d6f50c11e5945af0aaf1fbe42f01, type: 2}

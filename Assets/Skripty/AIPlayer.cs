@@ -61,7 +61,15 @@ public class AIPlayer : NetworkBehaviour
     [Tooltip("Bod B – kam hlídka jde (u Defend a Attack je to cíl).")]
     [SerializeField] private Transform pointB;
 
+    [Header("Spuštění")]
+    [Tooltip("Zapnuto = AI začne hned po načtení mapy. Vypnuto = čeká, až ji spustí jiný skript " +
+             "(např. testovací scéna bitvy přes StartBattle).")]
+    [SerializeField] private bool spawnOnStart = true;
+
     private TroopGroup group;
+
+    // Výzkumy, které se dají každé nové jednotce (používá testovací scéna bitvy)
+    private readonly List<ResearchDefinition> troopResearches = new List<ResearchDefinition>();
 
     // Budovy, které AI postavila (jen na serveru)
     private readonly List<Building> myBuildings = new List<Building>();
@@ -75,9 +83,30 @@ public class AIPlayer : NetworkBehaviour
     public override void OnNetworkSpawn()
     {
         if (!IsServer) return;
+        if (!spawnOnStart) return;
 
         SpawnBuildings();
         CreateGroup();
+        SpawnTroops();
+        GiveOrder();
+    }
+
+    /// <summary>
+    /// Spustí AI ručně (testovací scéna bitvy): spawne zadaný počet jednotek daného typu,
+    /// dá jim vybrané výzkumy a pošle je plnit rozkaz. Volá se jen na serveru a jen jednou.
+    /// </summary>
+    public void StartBattle(TroopType type, int count, List<ResearchDefinition> researches)
+    {
+        if (!IsServer || group != null) return;
+
+        troopType = type;
+        troopCount = count;
+        troopResearches.Clear();
+        troopResearches.AddRange(researches);
+
+        CreateGroup();
+        // Skupina má normálně limit 20 jednotek, v testu chceme přesně tolik, kolik hráč zvolil
+        group.MaxUnits = count;
         SpawnTroops();
         GiveOrder();
     }
@@ -261,7 +290,35 @@ public class AIPlayer : NetworkBehaviour
         // Obyčejný Spawn = vlastní ho server
         instance.GetComponent<NetworkObject>().Spawn();
         group.AddUnit(troop);
+        ApplyResearches(troop);
         return troop;
+    }
+
+    /// <summary>
+    /// Dá jednotce vylepšení z vybraných výzkumů (jen ta, která patří jejímu typu).
+    /// AI nemá vlastní hráčský objekt, proto použijeme TechResolver hosta – jen kvůli výpočtu.
+    /// </summary>
+    private void ApplyResearches(Troop troop)
+    {
+        if (troopResearches.Count == 0) return;
+
+        NetworkObject hostPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
+        if (hostPlayer == null) return;
+        TechResolver techResolver = hostPlayer.GetComponent<TechResolver>();
+        if (techResolver == null) return;
+
+        foreach (ResearchDefinition research in troopResearches)
+        {
+            foreach (UpgradeDefinition upgrade in research.Upgrades)
+            {
+                if (upgrade == null) continue;
+                if (upgrade.TargetType != UpgradeTargetType.Troop) continue;
+                if (upgrade.TroopType != troop.Type) continue;
+
+                techResolver.HandleTroopUpgrade(troop, upgrade);
+                Debug.Log($"[AIPlayer] {name}: jednotka {troop.name} dostala vylepšení z výzkumu {research.DisplayName}");
+            }
+        }
     }
 
     /// <summary>
