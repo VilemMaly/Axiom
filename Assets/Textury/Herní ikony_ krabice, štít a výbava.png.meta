@@ -1,0 +1,314 @@
+fileFormatVersion: 2
+guid: 74f88f54cf5d8844e8cfaaa7e54138ea
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_0"
+      rect:
+        serializedVersion: 2
+        x: 62
+        y: 540
+        width: 502
+        height: 445
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 497867253f98ab34081100952134906e
+      internalID: 1536892445
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_4"
+      rect:
+        serializedVersion: 2
+        x: 591
+        y: 470
+        width: 481
+        height: 529
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 47ac7db93ea440d469ce746f8ed4bbcc
+      internalID: -1220748927
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_10"
+      rect:
+        serializedVersion: 2
+        x: 1109
+        y: 488
+        width: 407
+        height: 462
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e6140d86bb311cc41a78ee665f2f5f0f
+      internalID: 1518343613
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_20"
+      rect:
+        serializedVersion: 2
+        x: 439
+        y: 36
+        width: 355
+        height: 432
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 717fc4ebd8803804bb94826ff9b181ca
+      internalID: 1013836622
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_22"
+      rect:
+        serializedVersion: 2
+        x: 41
+        y: 86
+        width: 381
+        height: 360
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6f725eba3e84ddd44aa18bcfd48567b0
+      internalID: 1148527604
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_23"
+      rect:
+        serializedVersion: 2
+        x: 801
+        y: 32
+        width: 342
+        height: 424
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d099577858a542a4182204d3258a7e73
+      internalID: -1853293109
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_24"
+      rect:
+        serializedVersion: 2
+        x: 1169
+        y: 24
+        width: 347
+        height: 409
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4ddca9884d315f046bc798ff24f966aa
+      internalID: -1178735764
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 0aba25f58b9211a4d902ea442c53e1e5
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries:
+      - key: SpriteEditor.SliceSettings
+        value: '{"sliceOnImport":false,"gridCellCount":{"x":1.0,"y":1.0},"gridSpriteSize":{"x":64.0,"y":64.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":0,"keepEmptyRects":false,"isAlternate":false}'
+    nameFileIdTable:
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_0": 1536892445
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_1": -1691535863
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_10": 1518343613
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_11": 451705191
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_12": 1068394632
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_13": 36559580
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_14": -99274789
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_15": -1661987293
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_16": 1337370242
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_17": 812266814
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_18": 1530984390
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_19": 1887342124
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_2": 1908254204
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_20": 1013836622
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_21": -874677946
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_22": 1148527604
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_23": -1853293109
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_24": -1178735764
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_25": -1910372836
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_26": 1693025738
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_27": 630887511
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_3": 1293279685
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_4": -1220748927
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_5": 1249818990
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_6": -1820914646
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_7": 1552089006
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_8": 1265702766
+      "Hern\xED ikony_ krabice, \u0161t\xEDt a v\xFDbava_9": -2083162538
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

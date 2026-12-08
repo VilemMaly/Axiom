@@ -332,6 +332,9 @@ public abstract class Troop : NetworkBehaviour, IDamageable
 
         Agent = GetComponent<NavMeshAgent>();
         Agent.enabled = true;
+        // Vlastní jednotky se nemají navzájem strkat a zasekávat.
+        // NavMesh vyhýbání neumí rozlišit tým, proto se vypíná úplně (nastavuje se všude, ať pohyb sedí i u klienta)
+        Agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
         // isStopped jde nastavit jen agentovi na NavMeshi. Klient, který se připojí,
         // dostane už existující (např. AI) jednotky dřív, než je agent na NavMeshi –
         // bez téhle podmínky Unity hodí chybu a editor se pozastaví (Error Pause).
@@ -396,11 +399,11 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         isVisible.OnValueChanged -= OnIsVisibleChanged;
         if (Group != null) Group.RemoveUnit(this);
 
-        if (IsOwner &&
+        // V menu (bitva na pozadí) host nemá hráčský objekt, proto kontrola na null
+        if ((IsOwner || IsServer) &&
             NetworkManager.Singleton != null &&
             NetworkManager.Singleton.LocalClient != null &&
-            NetworkManager.Singleton.LocalClient.PlayerObject != null ||
-            IsServer)
+            NetworkManager.Singleton.LocalClient.PlayerObject != null)
         {
             TroopInteractor interactor =
                 NetworkManager.Singleton.LocalClient.PlayerObject
@@ -755,8 +758,8 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         if (!IsServer || !IsOperational || damage <= 0 || Health.Value <= 0)
             return;
 
-        if (damageHitRelay != null)
-            damageHitRelay.PlayHit(damageType);
+        // Efekt zásahu na všech počítačích (i na hostovi)
+        PlayHitEffectClientRpc(damageType);
 
         // Upozorní hráče, že jeho skupina dostává zásahy (má vlastní cooldown)
         if (Group != null) Group.NotifyUnderAttack();
@@ -765,6 +768,15 @@ public abstract class Troop : NetworkBehaviour, IDamageable
             Die();
         else
             Health.Value -= damage;
+    }
+
+    [ClientRpc]
+    private void PlayHitEffectClientRpc(DamageType damageType)
+    {
+        if (damageHitRelay == null) return;
+        // Cizí jednotku schovanou v mlze války nevidíme, takže ani její zásah
+        if (!IsMine() && !IsModelVisibleLocally()) return;
+        damageHitRelay.PlayHit(damageType);
     }
 
     protected virtual void Die()
@@ -805,6 +817,30 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         foreach (Building building in Building.AllBuildings)
         {
             if (building == null || building.TeamId == TeamId.Value) continue;
+            if (building.CanSeePosition(transform.position)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Server: vidí tuhle jednotku daný tým (některá jeho jednotka nebo budova)?
+    /// Jednotky v mlze války se nedají pronásledovat ani na ně útočit – útočníci je "zapomenou".
+    /// </summary>
+    public bool IsSeenByTeam(ulong teamId)
+    {
+        // Testovací režim bez mlhy války – vidí se všechno
+        if (RevealAll) return true;
+
+        foreach (Troop troop in AllTroops)
+        {
+            if (troop == null || troop.TeamId.Value != teamId) continue;
+            if (troop.CanSeePosition(transform.position)) return true;
+        }
+
+        foreach (Building building in Building.AllBuildings)
+        {
+            if (building == null || building.TeamId != teamId) continue;
             if (building.CanSeePosition(transform.position)) return true;
         }
 

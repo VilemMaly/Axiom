@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: Obrana
   description: "Pevnost. Levn\xE9 v\u011B\u017Ee, miny, zdi a odst\u0159elova\u010Di.
     Pozd\u011B siln\xE9 raketomety s velk\xFDm dost\u0159elem na proti\xFAtok."
-  icon: {fileID: 21300000, guid: a73aae0f7fa17e1448b09edbb6088b19, type: 3}
+  icon: {fileID: -1220748927, guid: 74f88f54cf5d8844e8cfaaa7e54138ea, type: 3}
   previewPrefab: {fileID: 0}
   doctrineType: 3
   researches:

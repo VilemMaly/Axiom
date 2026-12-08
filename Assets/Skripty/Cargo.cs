@@ -84,8 +84,19 @@ public class Cargo : Troop
     /// <summary>Kolik coria už tahle jednotka nasbírala a veze v sobě.</summary>
     public NetworkVariable<int> CoriumCargo = new(writePerm: NetworkVariableWritePermission.Server);
 
+    [Header("Pohyb")]
+    [Tooltip("Cargo se nevyhýbá ostatním jednotkám a projede skrz ně. " +
+             "Jinak se víc Carg při sběru zaseklo, když jela proti sobě.")]
+    [SerializeField] private bool ignoreOtherUnits = true;
+
     public override void OnSpawned()
     {
+        // Bez vyhýbání se Carga navzájem nezablokují (nastavuje se všude, ať pohyb sedí i u klienta)
+        // (Agent v Troop se nastavuje až po OnSpawned, proto GetComponent)
+        UnityEngine.AI.NavMeshAgent navAgent = GetComponent<UnityEngine.AI.NavMeshAgent>();
+        if (ignoreOtherUnits && navAgent != null)
+            navAgent.obstacleAvoidanceType = UnityEngine.AI.ObstacleAvoidanceType.NoObstacleAvoidance;
+
         if (transferParticle != null)
         {
             transferParticle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);

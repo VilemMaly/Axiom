@@ -37,6 +37,8 @@ public abstract class Building : NetworkBehaviour, IDamageable
     public NetworkVariable<bool> isVisible = new(false, writePerm: NetworkVariableWritePermission.Server);
     private StatusBar statusBar = null;
     public GameObject visibilityMap;
+    // true = budova odhaluje mlhu svému hráči (je dostavěná a má energii). Nastavuje jen server.
+    public NetworkVariable<bool> RevealsFog = new(false, writePerm: NetworkVariableWritePermission.Server);
     [SerializeField] private NavMeshObstacle BuildingObstacle;
     [Tooltip("Jak často server kontroluje, jestli budovu vidí nepřítel (v sekundách).")]
     [SerializeField, Min(0.05f)] private float visibilityScanInterval = 0.25f;
@@ -212,6 +214,10 @@ public abstract class Building : NetworkBehaviour, IDamageable
         {
             Destroy(visibilityMap);
         }
+        // Nedostavěná budova nebo budova bez energie mlhu neodhaluje
+        RevealsFog.OnValueChanged += OnRevealsFogChanged;
+        SetFogRevealLocally(RevealsFog.Value);
+
         BuildingObstacle = GetComponent<NavMeshObstacle>();
         if (BuildingObstacle != null)
             BuildingObstacle.enabled = false;
@@ -304,6 +310,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
     {
         AllBuildings.Remove(this);
         isVisible.OnValueChanged -= OnIsVisibleChanged;
+        RevealsFog.OnValueChanged -= OnRevealsFogChanged;
         IsConstructionComplete.OnValueChanged -= OnConstructionCompleteChanged;
         onDestroy();
         IsOperational = false;
@@ -458,8 +465,36 @@ public abstract class Building : NetworkBehaviour, IDamageable
         SetVisibilityLocally(newValue);
     }
 
+    private void OnRevealsFogChanged(bool previousValue, bool newValue)
+    {
+        SetFogRevealLocally(newValue);
+    }
+
+    /// <summary>
+    /// Zapne/vypne objekt, který na tomto počítači odhaluje mlhu kolem budovy.
+    /// </summary>
+    private void SetFogRevealLocally(bool reveal)
+    {
+        // Cizí budovy visibilityMap nemají (smaže se při spawnu)
+        if (visibilityMap == null) return;
+        visibilityMap.SetActive(reveal);
+    }
+
+    /// <summary>
+    /// Server: mlhu odhaluje jen dostavěná budova, která funguje (má energii a je v síti).
+    /// </summary>
+    private void UpdateRevealsFogServer()
+    {
+        bool reveal = IsConstructionComplete.Value && IsOperational;
+        if (RevealsFog.Value != reveal)
+            RevealsFog.Value = reveal;
+    }
+
     private void SetVisibilityLocally(bool visible)
     {
+        // Režim bez mlhy války (test, bitva v menu) – vidí se všechno
+        if (Troop.RevealAll) visible = true;
+
         UpdateStatusBarVisibility();
         if (buildingMaterial != null && buildingMaterial.model != null)
         {
@@ -541,6 +576,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
             return;
 
         UpdateVisibilityServer();
+        UpdateRevealsFogServer();
 
         if (!IsConstructionComplete.Value)
         {

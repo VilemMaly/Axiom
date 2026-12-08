@@ -17,7 +17,7 @@ MonoBehaviour:
   description: "P\u0159et\xED\u017Een\xED. Brzk\xE9 letectvo, t\u011B\u017Ek\xE9
     bombard\xE9ry a siln\xE9 energetick\xE9 zbran\u011B. V\xFDzkum je levn\xFD v
     coriu, ale bere hodn\u011B energie."
-  icon: {fileID: 21300000, guid: d74e827499380b942a459e04499eda26, type: 3}
+  icon: {fileID: 1518343613, guid: 74f88f54cf5d8844e8cfaaa7e54138ea, type: 3}
   previewPrefab: {fileID: 0}
   doctrineType: 2
   researches:

@@ -52,6 +52,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResearchPopup
   iconButton: {fileID: 6740611601352022132}
   iconImage: {fileID: 7084256899531635701}
+  springStrength: 150
+  springDamping: 6
+  cursorPullRadius: 150
+  cursorPullStrength: 100
 --- !u!1 &4623563450173245555
 GameObject:
   m_ObjectHideFlags: 0
@@ -203,6 +207,7 @@ GameObject:
   - component: {fileID: 6740611601352022132}
   - component: {fileID: 828052163204071940}
   - component: {fileID: 5799707341237408214}
+  - component: {fileID: 4977562196475283216}
   m_Layer: 5
   m_Name: Icon
   m_TagString: Untagged
@@ -435,6 +440,24 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &4977562196475283216
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6122198294864378905}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dccb126ab5ccaee4c90724338a08944a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UiHoverScale
+  hoverScale: 1.08
+  pressedScale: 0.95
+  speed: 18
+  hoverSound: {fileID: 0}
+  clickSound: {fileID: 0}
+  volume: 0.4
 --- !u!1 &8053834223030097191
 GameObject:
   m_ObjectHideFlags: 0

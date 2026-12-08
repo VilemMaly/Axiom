@@ -727,6 +727,62 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 198216186996009842, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.type
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 198216186996009842, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 198216186996009842, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.radiusScale
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 198216186996009842, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.m_Bounce.scalar
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198216186996009842, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.m_Dampen.scalar
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 198216186996009842, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.collidesWith.m_Bits
+      value: 1545
+      objectReference: {fileID: 0}
+    - target: {fileID: 198216186996009842, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.m_EnergyLossOnCollision.scalar
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 198463049550107108, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.type
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 198463049550107108, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 198463049550107108, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.radiusScale
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 198463049550107108, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.m_Bounce.scalar
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198463049550107108, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.m_Dampen.scalar
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 198463049550107108, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.collidesWith.m_Bits
+      value: 1545
+      objectReference: {fileID: 0}
+    - target: {fileID: 198463049550107108, guid: 1d3e6a54e6fece84fa230ae70eefea6d, type: 3}
+      propertyPath: CollisionModule.m_EnergyLossOnCollision.scalar
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

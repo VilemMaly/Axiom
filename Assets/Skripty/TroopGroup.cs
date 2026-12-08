@@ -271,6 +271,33 @@ public class TroopGroup : MonoBehaviour
     }
 
     /// <summary>
+    /// Zapomene nepřátelskou skupinu i jednotku, na kterou jsme útočili
+    /// (nepřítel zmizel v mlze války). Skupina se pak vrátí ke svému úkolu.
+    /// </summary>
+    internal void ForgetEnemyTarget()
+    {
+        TargetGroup = null;
+        TargetTroop = null;
+        respondingToAttack = false;
+    }
+
+    /// <summary>
+    /// Server: vidí náš tým aspoň jednu jednotku z nepřátelské skupiny?
+    /// </summary>
+    public bool CanSeeGroup(TroopGroup enemyGroup)
+    {
+        if (enemyGroup == null) return false;
+
+        foreach (Troop enemy in enemyGroup.Units)
+        {
+            if (enemy == null || enemy.Health.Value <= 0) continue;
+            if (enemy.IsSeenByTeam(TeamId)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Nastaví skupině hlídku mezi dvěma body. Skupina chodí tam a zpět,
     /// útočí na nepřátele poblíž trasy a po boji se na trasu vrací.
     /// </summary>
@@ -459,6 +486,8 @@ public class TroopGroup : MonoBehaviour
         if (candidate.Health.Value <= 0) return false;
         if (candidate.TeamId.Value == attacker.TeamId.Value) return false;
         if (candidate.IsAirUnit && !attacker.CanAttackAir) return false;
+        // Nepřítele v mlze války nevidíme, takže na něj ani necílíme
+        if (!candidate.IsSeenByTeam(attacker.TeamId.Value)) return false;
         return true;
     }
 

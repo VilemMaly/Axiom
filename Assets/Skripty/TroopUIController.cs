@@ -87,6 +87,28 @@ public class TroopUIController : MonoBehaviour
     private TroopGroupState shownState;
     private bool statusShown;
 
+    [Header("Název a cíl skupiny")]
+    [Tooltip("Text pod nadpisem TROOPS, ukazuje vybranou skupinu (např. Skupina A).")]
+    [SerializeField] private TMP_Text groupNameText;
+    [Tooltip("Hlavní pozadí troop UI – lehce se obarví barvou záložky vybrané skupiny.")]
+    [SerializeField] private Image groupBackground;
+    [Tooltip("Jak moc se pozadí obarví barvou skupiny (0 = vůbec, 1 = úplně).")]
+    [SerializeField, Range(0f, 1f)] private float groupTintStrength = 0.25f;
+    [Tooltip("Barvy záložek skupin A, B, C, D (stejné jako písmena na záložkách).")]
+    [SerializeField] private Color[] groupColors = new Color[]
+    {
+        new Color(0f, 1f, 0.208f),
+        new Color(1f, 0f, 0.063f),
+        new Color(1f, 0.883f, 0f),
+        new Color(1f, 1f, 1f)
+    };
+    [Tooltip("Text, který ukazuje cíl (úkol) vybrané skupiny, např. Cíl: útok.")]
+    [SerializeField] private TMP_Text goalText;
+
+    // Naposledy ukázaný cíl, ať text nepřepisujeme každý snímek
+    private TroopGroupTask shownTask;
+    private bool goalShown;
+
     [Header("Sledování skupiny (kamera + Unit Selection)")]
     [Tooltip("Velikost kroužku Unit Selection ve středu vybrané skupiny.")]
     [SerializeField] private float groupSelectionScale = 3f;
@@ -187,8 +209,10 @@ public class TroopUIController : MonoBehaviour
         selectedTroopGroup = troopGroup;
         // Nová skupina – status se musí překreslit, i kdyby měla stejný stav jako ta stará
         statusShown = false;
+        goalShown = false;
         if (selectedTroopGroup == null) return;
         UpdateTroopUI();
+        UpdateGroupHeader();
 
         // Přepínač ukáže stav nové skupiny, ale nesmí přitom poslat změnu zpátky
         if (refillToggle != null) refillToggle.SetIsOnWithoutNotify(selectedTroopGroup.RefillUnits);
@@ -747,6 +771,7 @@ public class TroopUIController : MonoBehaviour
     void Update()
     {
         UpdateStatusText();
+        UpdateGoalText();
         UpdateGroupFollow();
     }
 
@@ -807,6 +832,74 @@ public class TroopUIController : MonoBehaviour
         statusText.color = GetStatusColor(state);
         shownState = state;
         statusShown = true;
+    }
+
+    /// <summary>
+    /// Ukáže název vybrané skupiny v barvě její záložky a lehce obarví pozadí troop UI.
+    /// </summary>
+    private void UpdateGroupHeader()
+    {
+        if (selectedTroopGroup == null) return;
+
+        Color color = GetGroupColor(selectedTroopGroup.GroupId);
+
+        if (groupNameText != null)
+        {
+            groupNameText.text = "Skupina " + GetGroupLetter(selectedTroopGroup.GroupId);
+            groupNameText.color = color;
+        }
+
+        if (groupBackground != null)
+        {
+            // Bílá = původní barva pozadí, takže jen trochu přimícháme barvu skupiny
+            Color backgroundColor = Color.Lerp(Color.white, color, groupTintStrength);
+            groupBackground.color = backgroundColor;
+        }
+    }
+
+    // Písmeno skupiny jako na záložkách (1 = A, 2 = B, ...)
+    private string GetGroupLetter(int groupId)
+    {
+        if (groupId == 1) return "A";
+        if (groupId == 2) return "B";
+        if (groupId == 3) return "C";
+        if (groupId == 4) return "D";
+        return groupId.ToString();
+    }
+
+    // Barva záložky skupiny (skupina 1 = první barva v seznamu)
+    private Color GetGroupColor(int groupId)
+    {
+        int index = groupId - 1;
+        if (groupColors == null || index < 0 || index >= groupColors.Length) return Color.white;
+        return groupColors[index];
+    }
+
+    // Ukáže cíl (úkol) vybrané skupiny. Mění se jen při novém rozkazu.
+    private void UpdateGoalText()
+    {
+        if (goalText == null || selectedTroopGroup == null) return;
+
+        TroopGroupTask task = selectedTroopGroup.Task;
+        if (goalShown && task == shownTask) return;
+
+        goalText.text = "Cíl: " + GetGoalName(task);
+        shownTask = task;
+        goalShown = true;
+    }
+
+    // Český popisek cíle skupiny
+    private string GetGoalName(TroopGroupTask task)
+    {
+        switch (task)
+        {
+            case TroopGroupTask.Attack: return "útok";
+            case TroopGroupTask.Defend: return "obrana";
+            case TroopGroupTask.Harvest: return "sběr a stavění budov";
+            case TroopGroupTask.Scout: return "průzkum";
+            case TroopGroupTask.Patrol: return "hlídka";
+            default: return "žádný";
+        }
     }
 
     // Český popisek pro stav skupiny

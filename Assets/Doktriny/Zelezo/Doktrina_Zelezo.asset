@@ -17,7 +17,7 @@ MonoBehaviour:
   description: "Ocelov\xE1 p\u011Bst. Tanky d\u0159\xEDv ne\u017E ostatn\xED, odoln\xE1
     pozemn\xED arm\xE1da a raketomety na obl\xE9h\xE1n\xED. Letectvo a\u017E na \xFApln\xE9m
     konci."
-  icon: {fileID: -1793273040, guid: 5054274a45f47ae4f8634f4fb74b4fc1, type: 3}
+  icon: {fileID: -1853293109, guid: 74f88f54cf5d8844e8cfaaa7e54138ea, type: 3}
   previewPrefab: {fileID: 0}
   doctrineType: 0
   researches:

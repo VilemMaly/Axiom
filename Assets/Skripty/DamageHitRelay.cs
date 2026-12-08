@@ -1,4 +1,3 @@
-using Unity.Netcode;
 using UnityEngine;
 
 [System.Serializable]
@@ -10,28 +9,45 @@ public class TroopDamageEffect
 }
 
 /// <summary>
-/// Plays the configured hit particle and sound for a damage type on every client.
-/// Place this component on the same GameObject as the troop's NetworkObject.
+/// Přehraje částice a zvuk zásahu podle typu poškození.
+/// Volá ho Troop (přes svůj ClientRpc) na každém počítači.
+/// Dřív posílal RPC sám, ale sedí na zanořeném NetworkObjectu v prefabu jednotky
+/// a ten nemusí být spawnutý (IsSpawned = false) – efekty se pak vůbec nepřehrály.
 /// </summary>
-public class DamageHitRelay : NetworkBehaviour
+public class DamageHitRelay : MonoBehaviour
 {
     [Header("Hit efekty")]
     [SerializeField] private TroopDamageEffect[] damageEffects;
+    [Tooltip("Zvětšení všech efektů zásahu (1 = původní velikost).")]
+    [SerializeField] private float effectScale = 2.5f;
+    [Tooltip("Efekt se ukáže uprostřed jednotky (střed collideru), ne u jejích nohou.")]
+    [SerializeField] private bool playAtUnitCenter = true;
 
     [Header("Zvuk")]
     [SerializeField] private AudioSource audioSource;
 
-    /// <summary>Called by the server when this troop takes damage.</summary>
-    public void PlayHit(DamageType damageType)
-    {
-        if (!IsSpawned || !IsServer)
-            return;
+    private Collider unitCollider;
 
-        PlayHitLocal(damageType);
-        PlayHitClientRpc(damageType);
+    private void Awake()
+    {
+        unitCollider = GetComponentInParent<Collider>();
+
+        // V prefabu není AudioSource nastavený – vezmeme ten z jednotky, ať je zásah slyšet
+        if (audioSource == null)
+            audioSource = GetComponentInParent<AudioSource>();
+
+        if (damageEffects == null) return;
+
+        // Zvětšení: částice mají Scaling Mode = Local, takže stačí měřítko jejich objektu
+        foreach (TroopDamageEffect effect in damageEffects)
+        {
+            if (effect == null || effect.particle == null) continue;
+            effect.particle.transform.localScale = Vector3.one * effectScale;
+        }
     }
 
-    private void PlayHitLocal(DamageType damageType)
+    /// <summary>Přehraje efekt zásahu na tomto počítači.</summary>
+    public void PlayHit(DamageType damageType)
     {
         if (damageEffects == null)
             return;
@@ -42,20 +58,19 @@ public class DamageHitRelay : NetworkBehaviour
                 continue;
 
             if (effect.particle != null)
+            {
+                if (playAtUnitCenter && unitCollider != null)
+                    effect.particle.transform.position = unitCollider.bounds.center;
+
                 effect.particle.Play();
+            }
 
             if (audioSource != null && effect.hitClip != null)
                 audioSource.PlayOneShot(effect.hitClip);
 
             return;
         }
-    }
 
-    [ClientRpc]
-    private void PlayHitClientRpc(DamageType damageType)
-    {
-        // Host already played the effect in PlayHitLocal.
-        if (!IsServer)
-            PlayHitLocal(damageType);
+        Debug.Log($"[DamageHitRelay] Pro typ poškození {damageType} není nastavený efekt zásahu");
     }
 }

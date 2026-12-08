@@ -66,7 +66,18 @@ public class AIPlayer : NetworkBehaviour
              "(např. testovací scéna bitvy přes StartBattle).")]
     [SerializeField] private bool spawnOnStart = true;
 
+    [Header("Scéna bez GameSpawneru")]
+    [Tooltip("Prefab hráče, ze kterého se berou prefaby jednotek a výpočet výzkumů. " +
+             "Vyplň jen ve scéně bez GameSpawneru (např. bitva na pozadí menu), jinak nech prázdné.")]
+    [SerializeField] private GameObject playerPrefab;
+
     private TroopGroup group;
+
+    /// <summary>Skupina jednotek této AI (null, dokud AI nezačala).</summary>
+    public TroopGroup Group
+    {
+        get { return group; }
+    }
 
     // Výzkumy, které se dají každé nové jednotce (používá testovací scéna bitvy)
     private readonly List<ResearchDefinition> troopResearches = new List<ResearchDefinition>();
@@ -104,11 +115,25 @@ public class AIPlayer : NetworkBehaviour
         troopResearches.Clear();
         troopResearches.AddRange(researches);
 
+        // Budovy ze seznamu (v testovací scéně je seznam prázdný, v menu se plní přes AddBuilding)
+        SpawnBuildings();
         CreateGroup();
         // Skupina má normálně limit 20 jednotek, v testu chceme přesně tolik, kolik hráč zvolil
         group.MaxUnits = count;
         SpawnTroops();
         GiveOrder();
+    }
+
+    /// <summary>
+    /// Přidá budovu, kterou AI postaví při StartBattle. Volá se před StartBattle
+    /// (bitva v menu si tak vybere továrnu podle náhodně zvoleného typu jednotky).
+    /// </summary>
+    public void AddBuilding(GameObject prefab, Transform spawnPoint)
+    {
+        AiBuildingEntry entry = new AiBuildingEntry();
+        entry.prefab = prefab;
+        entry.spawnPoint = spawnPoint;
+        buildings.Add(entry);
     }
 
     public override void OnNetworkDespawn()
@@ -302,9 +327,7 @@ public class AIPlayer : NetworkBehaviour
     {
         if (troopResearches.Count == 0) return;
 
-        NetworkObject hostPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
-        if (hostPlayer == null) return;
-        TechResolver techResolver = hostPlayer.GetComponent<TechResolver>();
+        TechResolver techResolver = FindTechResolver();
         if (techResolver == null) return;
 
         foreach (ResearchDefinition research in troopResearches)
@@ -392,15 +415,41 @@ public class AIPlayer : NetworkBehaviour
     /// </summary>
     private GameObject FindTroopPrefab(TroopType type)
     {
-        GameSpawner gameSpawner = FindFirstObjectByType<GameSpawner>();
-        if (gameSpawner == null || gameSpawner.playerPrefab == null) return null;
+        GameObject prefabOfPlayer = GetPlayerPrefab();
+        if (prefabOfPlayer == null) return null;
 
-        TroopSpawner troopSpawner = gameSpawner.playerPrefab.GetComponent<TroopSpawner>();
+        TroopSpawner troopSpawner = prefabOfPlayer.GetComponent<TroopSpawner>();
         if (troopSpawner == null) return null;
 
         Troop troop = troopSpawner.GetTroopPrefab(type);
         if (troop == null) return null;
         return troop.gameObject;
+    }
+
+    /// <summary>
+    /// Prefab hráče: buď vyplněný přímo v AI (menu), nebo ten z GameSpawneru ve scéně.
+    /// </summary>
+    private GameObject GetPlayerPrefab()
+    {
+        if (playerPrefab != null) return playerPrefab;
+
+        GameSpawner gameSpawner = FindFirstObjectByType<GameSpawner>();
+        if (gameSpawner == null) return null;
+        return gameSpawner.playerPrefab;
+    }
+
+    /// <summary>
+    /// TechResolver jen spočítá vylepšení jednotky. Bere se z hráče hosta,
+    /// a když host hráče nemá (menu), tak přímo z prefabu hráče.
+    /// </summary>
+    private TechResolver FindTechResolver()
+    {
+        NetworkObject hostPlayer = NetworkManager.Singleton.LocalClient.PlayerObject;
+        if (hostPlayer != null) return hostPlayer.GetComponent<TechResolver>();
+
+        GameObject prefabOfPlayer = GetPlayerPrefab();
+        if (prefabOfPlayer == null) return null;
+        return prefabOfPlayer.GetComponent<TechResolver>();
     }
 
     /// <summary>

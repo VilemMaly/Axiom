@@ -122,6 +122,22 @@ foreach (DoctrineDefinition doctrine in playerTechnology.Doctrines)
 
     }
 
+    /// <summary>
+    /// Odstraní z menu tlačítka všech doktrín (volá se po výběru doktríny).
+    /// </summary>
+    private void RemoveDoctrineButtons()
+    {
+        foreach (Transform child in uiPanel)
+        {
+            if (child.GetComponent<DoctrinePopup>() != null)
+                Destroy(child.gameObject);
+        }
+
+        // Cheat doktrína je taky pryč, klávesa * už ji neukáže
+        cheatDoctrineIcon = null;
+        Debug.Log("[ResearchUiController] Doktrína vybrána, tlačítka doktrín odstraněna");
+    }
+
     private void hideIcons(bool wasOpened, DoctrinePopup notThisOne)
     {
         if(!wasOpened)
@@ -164,6 +180,10 @@ foreach (DoctrineDefinition doctrine in playerTechnology.Doctrines)
         }
         if (selectedDoctrine == null)
             return;
+
+        // Doktrína jde vybrat jen jednou za hru, tlačítka doktrín už nejsou potřeba
+        RemoveDoctrineButtons();
+
         researchParent.SetActive(true);
         Debug.Log("Client rpc spawn research");
 

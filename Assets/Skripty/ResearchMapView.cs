@@ -3,7 +3,7 @@ using UnityEngine.EventSystems;
 
 /// <summary>
 /// Mapa výzkumů: kolečkem myši se přibližuje a oddaluje (ke kurzoru),
-/// tažením se stisknutým kolečkem se mapa posouvá.
+/// tažením se stisknutým kolečkem (nebo levým tlačítkem) se mapa posouvá.
 /// Patří na objekt s průhledným Image (aby chytal myš), obsah je jeho potomek.
 /// </summary>
 public class ResearchMapView : MonoBehaviour, IDragHandler, IScrollHandler
@@ -25,6 +25,8 @@ public class ResearchMapView : MonoBehaviour, IDragHandler, IScrollHandler
     [Header("Posun")]
     [Tooltip("Jak daleko od středu jde mapu odsunout (v pixelech).")]
     [SerializeField] private float maxPan = 1500f;
+    [Tooltip("Jde mapu posouvat i tažením levým tlačítkem myši (na prázdném místě mapy).")]
+    [SerializeField] private bool allowLeftDrag = true;
 
     /// <summary>
     /// Vrátí mapu na střed a na výchozí přiblížení.
@@ -38,12 +40,15 @@ public class ResearchMapView : MonoBehaviour, IDragHandler, IScrollHandler
     }
 
     /// <summary>
-    /// Tažení se stisknutým kolečkem posouvá mapu přesně s kurzorem.
+    /// Tažení se stisknutým kolečkem (nebo levým tlačítkem) posouvá mapu přesně s kurzorem.
     /// </summary>
     public void OnDrag(PointerEventData eventData)
     {
         if (content == null) return;
-        if (eventData.button != PointerEventData.InputButton.Middle) return;
+
+        bool middle = eventData.button == PointerEventData.InputButton.Middle;
+        bool left = allowLeftDrag && eventData.button == PointerEventData.InputButton.Left;
+        if (!middle && !left) return;
 
         // Pozice kurzoru teď a v minulém snímku, převedené do souřadnic mapy.
         RectTransform area = (RectTransform)content.parent;

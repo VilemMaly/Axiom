@@ -1,0 +1,891 @@
+fileFormatVersion: 2
+guid: ab93a22d0d8752b4a937b0c3cc3855eb
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_0"
+      rect:
+        serializedVersion: 2
+        x: 38
+        y: 766
+        width: 153
+        height: 227
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 60dc9a2750c28bd4896a39b451db3330
+      internalID: 2121401470
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_1"
+      rect:
+        serializedVersion: 2
+        x: 213
+        y: 766
+        width: 154
+        height: 216
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8d47c30653dc0b64cae1c28c89f330ec
+      internalID: -1859354983
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_2"
+      rect:
+        serializedVersion: 2
+        x: 387
+        y: 768
+        width: 154
+        height: 218
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 203c755d76e252e4f96e022adbded505
+      internalID: -117944781
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_3"
+      rect:
+        serializedVersion: 2
+        x: 566
+        y: 754
+        width: 149
+        height: 231
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 42a59bf192ab8f14682a6a8b1c3a221a
+      internalID: 1753125138
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_4"
+      rect:
+        serializedVersion: 2
+        x: 737
+        y: 768
+        width: 149
+        height: 219
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 96c8e03b2e91c154abea5f19e3197186
+      internalID: -640038269
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_5"
+      rect:
+        serializedVersion: 2
+        x: 947
+        y: 770
+        width: 169
+        height: 165
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 89b2faa1e8f91854d95cda1a01ae3a77
+      internalID: -1304839849
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_6"
+      rect:
+        serializedVersion: 2
+        x: 1141
+        y: 770
+        width: 166
+        height: 177
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: dfea1d4e85f2af9439892a7091962def
+      internalID: 1446442399
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_7"
+      rect:
+        serializedVersion: 2
+        x: 1335
+        y: 770
+        width: 164
+        height: 164
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ed882966dc3bc264fa7f3c0b3d1402bd
+      internalID: -1953859725
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_8"
+      rect:
+        serializedVersion: 2
+        x: 18
+        y: 544
+        width: 187
+        height: 178
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 829ec359caba73445802508fb16fe464
+      internalID: -403950586
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_9"
+      rect:
+        serializedVersion: 2
+        x: 752
+        y: 528
+        width: 186
+        height: 193
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 68ef79b53fedc7d4bbd3273b7b3f0b68
+      internalID: 653399821
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_10"
+      rect:
+        serializedVersion: 2
+        x: 959
+        y: 546
+        width: 161
+        height: 164
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c5fb20b6f97ca814985a017916983b18
+      internalID: 523715687
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_11"
+      rect:
+        serializedVersion: 2
+        x: 1150
+        y: 546
+        width: 161
+        height: 165
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f4cdca6152756524e8568ddd45a72977
+      internalID: -1558478796
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_12"
+      rect:
+        serializedVersion: 2
+        x: 1343
+        y: 546
+        width: 161
+        height: 164
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 15c19cbbffa59f542b204a295fcfec19
+      internalID: 1358518109
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_13"
+      rect:
+        serializedVersion: 2
+        x: 39
+        y: 319
+        width: 162
+        height: 176
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7a6cf51926534824cb1f740ac7c501f9
+      internalID: -1635260071
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_14"
+      rect:
+        serializedVersion: 2
+        x: 234
+        y: 319
+        width: 164
+        height: 175
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a483f153c22b87f4581fa93f424a37a0
+      internalID: -192094253
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_15"
+      rect:
+        serializedVersion: 2
+        x: 426
+        y: 319
+        width: 161
+        height: 175
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 41dca0ef94de92a4ab8466f5622585ad
+      internalID: -1261337327
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_16"
+      rect:
+        serializedVersion: 2
+        x: 615
+        y: 319
+        width: 159
+        height: 175
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d1bf2cacd8e011a4d8d35d24a7e688a0
+      internalID: 146348463
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_17"
+      rect:
+        serializedVersion: 2
+        x: 801
+        y: 319
+        width: 161
+        height: 180
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8f01740b128a1f9478075e8b3db9c4e5
+      internalID: -1429258711
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_18"
+      rect:
+        serializedVersion: 2
+        x: 982
+        y: 320
+        width: 158
+        height: 175
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 30c5af92ff0f5ec41b9ebe9166dc654f
+      internalID: -1010718253
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_19"
+      rect:
+        serializedVersion: 2
+        x: 1166
+        y: 320
+        width: 160
+        height: 176
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 76f91d175e6eefc4dbc0dff68e141cbe
+      internalID: 514425431
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_20"
+      rect:
+        serializedVersion: 2
+        x: 1349
+        y: 318
+        width: 153
+        height: 176
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 069e960fe19055b4182bd80d054d6830
+      internalID: 371026667
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_21"
+      rect:
+        serializedVersion: 2
+        x: 42
+        y: 38
+        width: 161
+        height: 220
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8ccc703d123a4ec47882522cb5f63d35
+      internalID: -1793260143
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_22"
+      rect:
+        serializedVersion: 2
+        x: 235
+        y: 81
+        width: 163
+        height: 177
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6b39948c227d9c442bbf5f35ec114053
+      internalID: -2050677880
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_23"
+      rect:
+        serializedVersion: 2
+        x: 426
+        y: 32
+        width: 174
+        height: 226
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 59f8cac6ee04a34449d3333ae120c585
+      internalID: -672369627
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_24"
+      rect:
+        serializedVersion: 2
+        x: 615
+        y: 80
+        width: 167
+        height: 178
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3a472e660b20175498ea8c1cde498a2a
+      internalID: 898333687
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_25"
+      rect:
+        serializedVersion: 2
+        x: 774
+        y: 206
+        width: 8
+        height: 11
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5fd0585cd592e734a9ed2900b8c38b03
+      internalID: -245465243
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_26"
+      rect:
+        serializedVersion: 2
+        x: 802
+        y: 50
+        width: 164
+        height: 208
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 36fb21f12b5f19444b4c249e1d192d58
+      internalID: 1755231376
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_27"
+      rect:
+        serializedVersion: 2
+        x: 983
+        y: 82
+        width: 161
+        height: 176
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d92dca7f39ab6b44f9ad3a31e4f517f9
+      internalID: 2035100567
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_28"
+      rect:
+        serializedVersion: 2
+        x: 1168
+        y: 34
+        width: 162
+        height: 247
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a7fef31c8a84db743aa6d839622e4598
+      internalID: -392791781
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_29"
+      rect:
+        serializedVersion: 2
+        x: 1348
+        y: 82
+        width: 155
+        height: 176
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 10581c7c4c815c24e81291242a572d59
+      internalID: 1339469405
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_30"
+      rect:
+        serializedVersion: 2
+        x: 211
+        y: 547
+        width: 176
+        height: 174
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 315530fd2b24e7049a044450231a71e6
+      internalID: 1443636794
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_31"
+      rect:
+        serializedVersion: 2
+        x: 393
+        y: 544
+        width: 178
+        height: 180
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5fdd3603976f14a4eb3d659ba0df7521
+      internalID: 1915848020
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_32"
+      rect:
+        serializedVersion: 2
+        x: 574
+        y: 546
+        width: 177
+        height: 172
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ecb4c8f98f896e843a24fe39072f8552
+      internalID: 1595985249
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 58f231ff6399b33428ee5d19eb4f0594
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries:
+      - key: SpriteEditor.SliceSettings
+        value: '{"sliceOnImport":false,"gridCellCount":{"x":1.0,"y":1.0},"gridSpriteSize":{"x":64.0,"y":64.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":0,"keepEmptyRects":false,"isAlternate":false}'
+    nameFileIdTable:
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_0": 2121401470
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_1": -1859354983
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_10": 523715687
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_11": -1558478796
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_12": 1358518109
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_13": -1635260071
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_14": -192094253
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_15": -1261337327
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_16": 146348463
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_17": -1429258711
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_18": -1010718253
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_19": 514425431
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_2": -117944781
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_20": 371026667
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_21": -1793260143
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_22": -2050677880
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_23": -672369627
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_24": 898333687
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_25": -245465243
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_26": 1755231376
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_27": 2035100567
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_28": -392791781
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_29": 1339469405
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_3": 1753125138
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_30": 1443636794
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_31": 1915848020
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_32": 1595985249
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_4": -640038269
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_5": -1304839849
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_6": 1446442399
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_7": -1953859725
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_8": -403950586
+      "Barevn\xE1 sada hern\xEDch ikon lektvar\u016F a vlajek_9": 653399821
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

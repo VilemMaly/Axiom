@@ -334,6 +334,9 @@ public class TroopAI : MonoBehaviour
 
         if (group.Units.Count == 0) return;
 
+        // Nepřítel, který zmizel v mlze války, se zapomene (má šanci utéct)
+        ForgetHiddenEnemies();
+
         // Upozornění hráče, že skupina vidí nepřítele
         group.CheckEnemySpotted();
 
@@ -2592,6 +2595,32 @@ public class TroopAI : MonoBehaviour
         group.attackingBuilding = false;
         group.respondingToAttack = false;
         group.State = TroopGroupState.Idle;
+    }
+
+
+    /// <summary>
+    /// Když náš tým už nevidí ani jednu jednotku nepřátelské skupiny (všechny jsou v mlze),
+    /// skupina ji zapomene a vrátí se ke svému úkolu – útok jde zpět k cíli útoku,
+    /// obrana na místo obrany, hlídka na trasu. Jednotky samotné přestávají
+    /// honit neviditelné nepřátele v GenericAttacker.
+    /// </summary>
+    private void ForgetHiddenEnemies()
+    {
+        bool groupHidden = group.TargetGroup != null && !group.CanSeeGroup(group.TargetGroup);
+        bool troopHidden = group.TargetTroop != null && !group.TargetTroop.IsSeenByTeam(group.TeamId);
+        if (!groupHidden && !troopHidden) return;
+
+        Debug.Log($"[TroopAI] Skupina {group.GroupId} ztratila nepřítele v mlze války a zapomíná ho");
+        group.ForgetEnemyTarget();
+
+        // Útok na budovu necháme běžet, budova neuteče
+        if (group.attackingBuilding) return;
+
+        if (group.State == TroopGroupState.Attacking &&
+            (group.Task == TroopGroupTask.Attack || group.Task == TroopGroupTask.Defend))
+        {
+            group.State = TroopGroupState.Idle;
+        }
     }
 
 

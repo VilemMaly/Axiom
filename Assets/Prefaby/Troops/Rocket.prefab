@@ -692,6 +692,34 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 198590901777832222, guid: 2005e80af8fa525428d541470c836a7b, type: 3}
+      propertyPath: CollisionModule.enabled
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 198590901777832222, guid: 2005e80af8fa525428d541470c836a7b, type: 3}
+      propertyPath: CollisionModule.quality
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198590901777832222, guid: 2005e80af8fa525428d541470c836a7b, type: 3}
+      propertyPath: CollisionModule.radiusScale
+      value: 0.2
+      objectReference: {fileID: 0}
+    - target: {fileID: 198590901777832222, guid: 2005e80af8fa525428d541470c836a7b, type: 3}
+      propertyPath: CollisionModule.m_Bounce.scalar
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198590901777832222, guid: 2005e80af8fa525428d541470c836a7b, type: 3}
+      propertyPath: CollisionModule.collisionMessages
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 198590901777832222, guid: 2005e80af8fa525428d541470c836a7b, type: 3}
+      propertyPath: CollisionModule.collidesWith.m_Bits
+      value: 1545
+      objectReference: {fileID: 0}
+    - target: {fileID: 198590901777832222, guid: 2005e80af8fa525428d541470c836a7b, type: 3}
+      propertyPath: CollisionModule.m_EnergyLossOnCollision.scalar
+      value: 1
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

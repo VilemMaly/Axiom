@@ -34,6 +34,10 @@ public class Network : NetworkBehaviour
     [Tooltip("Výběr mapy v menu – odsud se bere, kterou scénu načíst.")]
     [SerializeField] private MapSelectMenu mapSelectMenu;
 
+    [Header("Bitva na pozadí")]
+    [Tooltip("Bitva na pozadí menu. Běží na vlastní síti, kterou je před hrou potřeba vypnout.")]
+    [SerializeField] private MenuBattle menuBattle;
+
     public void SetLocalhostMode(bool value)
     {
         localhostMode = value;
@@ -83,6 +87,9 @@ public class Network : NetworkBehaviour
 
     public async void Host()
     {
+        // Bitva na pozadí menu běží na vlastní síti – před skutečnou hrou ji vypneme
+        if (menuBattle != null) await menuBattle.StopBattle();
+
         if (NetworkManager.Singleton.IsListening)
         {
             Debug.LogWarning("Network is already running.");
@@ -226,6 +233,9 @@ public class Network : NetworkBehaviour
 
     public async void Join()
     {
+        // Bitva na pozadí menu běží na vlastní síti – před připojením ji vypneme
+        if (menuBattle != null) await menuBattle.StopBattle();
+
         if (NetworkManager.Singleton.IsListening)
         {
             Debug.LogWarning("Network is already running.");

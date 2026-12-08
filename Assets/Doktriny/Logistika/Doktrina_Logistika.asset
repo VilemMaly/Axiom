@@ -17,7 +17,7 @@ MonoBehaviour:
   description: "Rychl\xE1 ruka. V\xFDrazn\u011B rychlej\u0161\xED a odoln\u011Bj\u0161\xED
     sb\u011Bra\u010Di, rychl\xE1 v\xFDroba a brzk\xE9 letectvo na n\xE1jezdy. Bojov\xE1
     vylep\u0161en\xED slab\u0161\xED."
-  icon: {fileID: -107788051, guid: 2c60a77227dc6784aaadf91d534d2c88, type: 3}
+  icon: {fileID: 1536892445, guid: 74f88f54cf5d8844e8cfaaa7e54138ea, type: 3}
   previewPrefab: {fileID: 0}
   doctrineType: 1
   researches:

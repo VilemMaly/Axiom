@@ -167,7 +167,6 @@ RectTransform:
   m_ConstrainProportionsScale: 1
   m_Children:
   - {fileID: 4522770346200525774}
-  - {fileID: 8873859149208086572}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 0}
@@ -203,6 +202,7 @@ GameObject:
   - component: {fileID: 871257440455292858}
   - component: {fileID: 1848449859712264836}
   - component: {fileID: 4339395373631169778}
+  - component: {fileID: 6196420473232431503}
   m_Layer: 5
   m_Name: Icon
   m_TagString: Untagged
@@ -223,6 +223,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 3214398961443270041}
+  - {fileID: 8873859149208086572}
   m_Father: {fileID: 4118639686810251749}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -435,6 +436,24 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!114 &6196420473232431503
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5921480005430133768}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dccb126ab5ccaee4c90724338a08944a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::UiHoverScale
+  hoverScale: 1.08
+  pressedScale: 0.95
+  speed: 18
+  hoverSound: {fileID: 0}
+  clickSound: {fileID: 0}
+  volume: 0.4
 --- !u!1 &6779005524325074406
 GameObject:
   m_ObjectHideFlags: 0
@@ -460,16 +479,16 @@ RectTransform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6779005524325074406}
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1.3093, y: 1.3093, z: 1.3093}
+  m_LocalScale: {x: 0.48617607, y: 0.48617607, z: 0.48617607}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 4118639686810251749}
+  m_Father: {fileID: 4522770346200525774}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: -67, y: 0}
+  m_AnchoredPosition: {x: -24.878792, y: 0}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &2871641105181462262

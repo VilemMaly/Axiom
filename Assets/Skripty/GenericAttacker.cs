@@ -273,6 +273,12 @@ public class GenericAttacker : NetworkBehaviour
     {
         if (!IsServer || sourceTroop == null || !SourceIsAlive() || !IsValidTarget(target, false))
             return false;
+
+        // Na nepřítele schovaného v mlze války se útočit nedá
+        Troop targetTroop = target as Troop;
+        if (targetTroop != null && !targetTroop.IsSeenByTeam(GetMyTeamId()))
+            return false;
+
         // TroopAI posílá stejný cíl opakovaně při každém přemýšlení.
         // Kdybychom pokaždé vynulovali nextFireTime, jednotka by střílela
         // tak často, jak AI přemýšlí, a ne podle AttackSpeed.
@@ -302,6 +308,17 @@ public class GenericAttacker : NetworkBehaviour
             {
                 commandedTarget = null;
                 SetTarget(null);
+                return;
+            }
+
+            // Nepřítel utekl do mlhy války – jednotka ho "zapomene" a přestane ho honit
+            Troop targetTroop = commandedTarget as Troop;
+            if (targetTroop != null && !targetTroop.IsSeenByTeam(GetMyTeamId()))
+            {
+                Debug.Log($"[GenericAttacker] {name} ztratil cíl {targetTroop.name} v mlze války");
+                commandedTarget = null;
+                SetTarget(null);
+                sourceTroop.StopMoving();
                 return;
             }
 
