@@ -123,6 +123,11 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   visibilityMap: {fileID: 7540472144876626945}
+  RevealsFog:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
   BuildingObstacle: {fileID: 0}
   visibilityScanInterval: 0.25
   AiTeamId:
@@ -156,7 +161,7 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   scrapDropped: 0
-  scrapPrefab: {fileID: 6350479522769530736, guid: 314f79f2d8b6e034585b1de58ebf6da2, type: 3}
+  scrapPrefab: {fileID: 2839998113678180882, guid: 947705c239db55243898ea1a83d630e3, type: 3}
   leftLock: {fileID: 2006593380079674480}
   rightLock: {fileID: 5377391534777561036}
 --- !u!208 &8503789327469019592

@@ -248,6 +248,11 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   visibilityMap: {fileID: 5706781422011511502}
+  RevealsFog:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
   BuildingObstacle: {fileID: 0}
   visibilityScanInterval: 0.25
   AiTeamId:
@@ -281,7 +286,7 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   scrapDropped: 0
-  scrapPrefab: {fileID: 6350479522769530736, guid: 314f79f2d8b6e034585b1de58ebf6da2, type: 3}
+  scrapPrefab: {fileID: 2206085677327994295, guid: f1823fa96d138c14584de32378868140, type: 3}
   coriumCapacity: 1500
   startingCorium: 800
 --- !u!208 &4603724425796577237

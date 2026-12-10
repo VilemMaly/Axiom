@@ -322,7 +322,7 @@ MonoBehaviour:
   damageHitRelay: {fileID: 403464732947385464}
   movingVelocityThreshold: 0.01
   walkAudioSource: {fileID: 7531808467221735545}
-  scrapPrefab: {fileID: 6350479522769530736, guid: 314f79f2d8b6e034585b1de58ebf6da2, type: 3}
+  scrapPrefab: {fileID: 8628235469175762119, guid: b1dd3ce26e8a0414583cde83e26a620c, type: 3}
   isVisible:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0

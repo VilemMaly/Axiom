@@ -73,7 +73,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1943700601
+  GlobalObjectIdHash: 794770812
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -139,6 +139,11 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   visibilityMap: {fileID: 7679835334321247421}
+  RevealsFog:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
   BuildingObstacle: {fileID: 0}
   visibilityScanInterval: 0.25
   AiTeamId:
@@ -172,7 +177,7 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   scrapDropped: 0
-  scrapPrefab: {fileID: 6350479522769530736, guid: 314f79f2d8b6e034585b1de58ebf6da2, type: 3}
+  scrapPrefab: {fileID: 40415502285140406, guid: d7cfd710cd2eccc44be3a77e80a207c8, type: 3}
   CapacityBonus: 300
   boom: {fileID: 2331681385591598641}
 --- !u!114 &2331681385591598641

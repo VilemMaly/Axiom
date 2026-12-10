@@ -331,11 +331,11 @@ public abstract class Building : NetworkBehaviour, IDamageable
         {
             // 0 % postavené budovy = žádný scrap
             if (demolishScrapAmount > 0 && scrapPrefab != null)
-                SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, demolishScrapAmount);
+                SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, demolishScrapAmount, IsAi);
         }
         else if(IsServer && wasEverBuilt)
         {
-            SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, scrapDropped);
+            SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, scrapDropped, IsAi);
         }
 
         // Zničený sklad už se nepočítá – hráč přijde o jeho corium i kapacitu
@@ -1062,31 +1062,21 @@ public static GameObject SpawnScrap(
     Vector3 groundedPosition,
     Quaternion rotation,
     ulong ownerClientId,
-    int scrapAmount)
+    int scrapAmount,
+    bool fromAi)
 {
-    // najdeme zemi pod místem, kde se objekt zničil
-    Vector3 groundPosition = groundedPosition;
+    GameObject instance;
 
-    if (Physics.Raycast(
-        groundedPosition + Vector3.up * 5f,
-        Vector3.down,
-        out RaycastHit groundHit,
-        200f,
-        LayerMask.GetMask("Ground")))
+    Scrap prefabScrap = prefab.GetComponent<Scrap>();
+    if (prefabScrap != null && prefabScrap.HasBrokenModel())
     {
-        groundPosition = groundHit.point;
+        // Rozbitý model musí začít přesně tam, kde stál původní model.
+        // Na zem si šrot posune sám (Scrap.MoveRootToGround).
+        instance = Instantiate(prefab, groundedPosition, rotation);
     }
-
-    GameObject instance =
-        Instantiate(prefab, groundPosition, rotation);
-
-    float baseOffset = ComputeGroundOffset(instance);
-
-    if (baseOffset != 0f)
+    else
     {
-        Vector3 pos = instance.transform.position;
-        pos.y = groundPosition.y + baseOffset;
-        instance.transform.position = pos;
+        instance = SpawnScrapOnGround(prefab, groundedPosition, rotation);
     }
 
 
@@ -1115,7 +1105,40 @@ public static GameObject SpawnScrap(
         netObj.SpawnWithOwnership(ownerClientId);
 
         scrapSkript.setCoriumAmount(scrapAmount);
-        
+        scrapSkript.SetFromAi(fromAi);
+
+        return instance;
+    }
+
+    /// <summary>
+    /// Obyčejný šrot (bez rozbitého modelu) postaví na zem pod místem zničení.
+    /// </summary>
+    private static GameObject SpawnScrapOnGround(GameObject prefab, Vector3 position, Quaternion rotation)
+    {
+        // najdeme zemi pod místem, kde se objekt zničil
+        Vector3 groundPosition = position;
+
+        if (Physics.Raycast(
+            position + Vector3.up * 5f,
+            Vector3.down,
+            out RaycastHit groundHit,
+            200f,
+            LayerMask.GetMask("Ground")))
+        {
+            groundPosition = groundHit.point;
+        }
+
+        GameObject instance = Instantiate(prefab, groundPosition, rotation);
+
+        float baseOffset = ComputeGroundOffset(instance);
+
+        if (baseOffset != 0f)
+        {
+            Vector3 pos = instance.transform.position;
+            pos.y = groundPosition.y + baseOffset;
+            instance.transform.position = pos;
+        }
+
         return instance;
     }
 

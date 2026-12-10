@@ -414,7 +414,7 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         }
         if(IsServer)
         {
-            Building.SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, scrapDropped);
+            Building.SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, scrapDropped, IsAi);
         }
     }
 

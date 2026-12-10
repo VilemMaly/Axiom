@@ -123,6 +123,11 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   visibilityMap: {fileID: 3471011112174352928}
+  RevealsFog:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
   BuildingObstacle: {fileID: 0}
   visibilityScanInterval: 0.25
   AiTeamId:
@@ -156,7 +161,7 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   scrapDropped: 0
-  scrapPrefab: {fileID: 6350479522769530736, guid: 314f79f2d8b6e034585b1de58ebf6da2, type: 3}
+  scrapPrefab: {fileID: 4846358412391076581, guid: d5ad73d038a68d346bbccafd680d4948, type: 3}
   turretPivot: {fileID: 575285441222996982}
   turretRotationSpeed: 180
   shootingAnimationBool: isShooting
