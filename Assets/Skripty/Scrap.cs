@@ -172,8 +172,15 @@ public class Scrap : Resource
         // Kousky nesmí narážet do kolideru samotného šrotu, jinak by je vystřelil ven
         Collider rootCollider = GetComponent<Collider>();
 
+        // Kousky jsou jen efekt: nesmí narážet do jednotek ani budov.
+        // Jinak by je jednotky odkopávaly, kousek by zamrzl ve vzduchu na projíždějícím
+        // tanku a na klientovi by je ještě nezničený model budovy/jednotky vystřelil pryč.
+        LayerMask ignoredLayers = LayerMask.GetMask("Troop", "Building");
+
         foreach (Rigidbody piece in pieces)
         {
+            piece.excludeLayers = ignoredLayers;
+
             if (rootCollider != null)
             {
                 Collider pieceCollider = piece.GetComponent<Collider>();

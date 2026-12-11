@@ -189,6 +189,13 @@ public class MainUI : NetworkBehaviour
 
         if (researchParent != null)
             researchParent.SetActive(isResearchVisible);
+
+        // Research menu překrývá hru – otevřený inspektor by jen překážel, proto ho zavřeme
+        if (isResearchVisible)
+        {
+            Selector selector = GetComponent<Selector>();
+            if (selector != null) selector.Deselect();
+        }
         if (buildingsPanel != null)
             buildingsPanel.SetActive(BuildingOn);
         if (troopPanel != null)

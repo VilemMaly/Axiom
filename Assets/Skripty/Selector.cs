@@ -38,6 +38,9 @@ public class Selector : NetworkBehaviour
     private Resource hoveredResource;
     private float inspectorHoverUpdateTimer;
 
+    // Přes MainUI poznáme, že je otevřené research menu – inspektor pak zůstává zavřený
+    private MainUI mainUI;
+
     public Building SelectedBuilding => selectedBuilding;
     public Troop SelectedTroop => selectedTroop;
 
@@ -51,6 +54,8 @@ public class Selector : NetworkBehaviour
     {
         if (inspector == null)
             inspector = GetComponent<Inspector>();
+
+        mainUI = GetComponent<MainUI>();
     }
 
     public override void OnNetworkSpawn()
@@ -423,6 +428,10 @@ public void DemolishBuilding(Building building)
 
 private void UpdateInspectorHover()
 {
+    // Při otevřeném research menu inspektor neukazujeme (zavřel ho už MainUI)
+    if (mainUI != null && mainUI.isResearchVisible)
+        return;
+
     // Myš je nad tlačítkem nebo slotem v UI – inspektor teď patří jemu
     if (inspector != null && inspector.IsUiHover())
     {
@@ -526,7 +535,11 @@ private bool TryGetGroundPoint(out Vector3 point)
 
     // ---------- Společné ----------
 
-    private void Deselect()
+    /// <summary>
+    /// Zruší výběr budovy/jednotky a zavře inspektor.
+    /// Volá se i zvenku, např. z MainUI při otevření research menu.
+    /// </summary>
+    public void Deselect()
     {
         selectedBuilding = null;
         selectedTroop = null;

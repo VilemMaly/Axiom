@@ -10,6 +10,8 @@ public abstract class Building : NetworkBehaviour, IDamageable
     /// <summary>Raised on the server when this building enters or leaves an energy shortage.</summary>
     public event Action<Building, bool> EnergyShortageChanged;
     public bool LacksEnergy { get; private set; }
+    // Kopie LacksEnergy pro klienty – podle ní se nad budovou ukáže ikona "nemá elektřinu". Nastavuje jen server.
+    public NetworkVariable<bool> NoEnergy = new(false, writePerm: NetworkVariableWritePermission.Server);
     [Header("Stats – nastav v Inspectoru na prefabu")]
     public int MaxHealth;
     public int RequiredCorium;
@@ -302,8 +304,14 @@ public abstract class Building : NetworkBehaviour, IDamageable
         if(GetComponent<BuildingSpawner>() != null)
         {
             statusBar = GetComponent<BuildingSpawner>().troopLoading;
-            UpdateStatusBarVisibility();
         }
+        // Budovy bez spawneru mohou mít StatusBar jen kvůli ikoně elektřiny
+        if (statusBar == null)
+            statusBar = GetComponent<StatusBar>();
+        UpdateStatusBarVisibility();
+
+        NoEnergy.OnValueChanged += OnNoEnergyChanged;
+        UpdateNoEnergyIcon();
     }
 
     public override void OnNetworkDespawn()
@@ -312,6 +320,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
         isVisible.OnValueChanged -= OnIsVisibleChanged;
         RevealsFog.OnValueChanged -= OnRevealsFogChanged;
         IsConstructionComplete.OnValueChanged -= OnConstructionCompleteChanged;
+        NoEnergy.OnValueChanged -= OnNoEnergyChanged;
         onDestroy();
         IsOperational = false;
         // OnNetworkDespawn can run as part of disconnect cleanup, after the
@@ -329,13 +338,15 @@ public abstract class Building : NetworkBehaviour, IDamageable
         }
         if (IsServer && wasDemolished)
         {
-            // 0 % postavené budovy = žádný scrap
-            if (demolishScrapAmount > 0 && scrapPrefab != null)
-                SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, demolishScrapAmount, IsAi);
+            // 0 % postavené budovy = žádný scrap (kromě coria uloženého uvnitř)
+            int amount = demolishScrapAmount + GetExtraScrapAmount();
+            if (amount > 0 && scrapPrefab != null)
+                SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, amount, IsAi);
         }
         else if(IsServer && wasEverBuilt)
         {
-            SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, scrapDropped, IsAi);
+            int amount = scrapDropped + GetExtraScrapAmount();
+            SpawnScrap(scrapPrefab, transform.position, transform.rotation, OwnerClientId, amount, IsAi);
         }
 
         // Zničený sklad už se nepočítá – hráč přijde o jeho corium i kapacitu
@@ -380,6 +391,15 @@ public abstract class Building : NetworkBehaviour, IDamageable
     /// Přepisují ji jen Core a Storage.
     /// </summary>
     public virtual int GetCoriumCapacity()
+    {
+        return 0;
+    }
+
+    /// <summary>
+    /// Kolik coria navíc se přidá do šrotu, když budova zanikne
+    /// (k části ceny budovy). Storage si to přepíše na corium, které v něm leželo.
+    /// </summary>
+    public virtual int GetExtraScrapAmount()
     {
         return 0;
     }
@@ -445,6 +465,21 @@ public abstract class Building : NetworkBehaviour, IDamageable
 
         statusBar.pivot.gameObject.SetActive(
             IsConstructionComplete.Value && (IsMine() || isVisible.Value));
+    }
+
+    private void OnNoEnergyChanged(bool previousValue, bool newValue)
+    {
+        UpdateNoEnergyIcon();
+    }
+
+    /// <summary>
+    /// Ukáže ikonu "nemá elektřinu" nad budovou. Vidí ji jen majitel budovy –
+    /// nepřítel nemá vědět, že budova nefunguje.
+    /// </summary>
+    private void UpdateNoEnergyIcon()
+    {
+        if (statusBar == null) return;
+        statusBar.SetNoEnergyIcon(NoEnergy.Value && IsMine());
     }
 
     private void UpdateBuildingObstacle()
@@ -786,6 +821,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
             return;
 
         LacksEnergy = lacksEnergy;
+        NoEnergy.Value = lacksEnergy;
         EnergyShortageChanged?.Invoke(this, lacksEnergy);
 
         // Jeden společný klíč – při výpadku sítě nepřijde upozornění za každou budovu

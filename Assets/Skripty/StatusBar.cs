@@ -26,6 +26,10 @@ public class StatusBar : MonoBehaviour
     [SerializeField] private Color fullColor = Color.green;
     [SerializeField] private Color emptyColor = Color.red;
 
+    [Header("Ikona nedostatku elektřiny (nepovinné)")]
+    [Tooltip("Objekt pod pivotem se spritem elektřiny a přes něj přeškrtnutím (cancel). Ukáže se, když budova nemá dost elektřiny.")]
+    [SerializeField] private GameObject noEnergyIcon;
+
     // Odvozeno z background v Awake - fill je jeho první child, fillRenderer
     // je SpriteRenderer na tomhle childovi. Root pro skrytí je rovnou background.
     private Transform fill;
@@ -38,6 +42,14 @@ public class StatusBar : MonoBehaviour
 
     private void ResolveReferences()
     {
+        // Na začátku je ikona elektřiny vždy schovaná
+        if (noEnergyIcon != null)
+            noEnergyIcon.SetActive(false);
+
+        // Budova bez baru (např. LaserTower) má jen ikonu elektřiny - to je v pořádku
+        if (background == null && noEnergyIcon != null)
+            return;
+
         if (background == null)
         {
             Debug.LogWarning($"[StatusBar] {name}: background není přiřazený.");
@@ -83,6 +95,15 @@ public class StatusBar : MonoBehaviour
     public void SetPercent(float pct)
     {
         SetValue(pct, 1f);
+    }
+
+    /// <summary>
+    /// Ukáže nebo schová ikonu "nemá elektřinu" nad objektem.
+    /// </summary>
+    public void SetNoEnergyIcon(bool show)
+    {
+        if (noEnergyIcon != null)
+            noEnergyIcon.SetActive(show);
     }
 
     private void LateUpdate()
