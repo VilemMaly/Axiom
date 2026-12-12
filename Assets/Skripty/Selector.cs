@@ -3,23 +3,14 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using System;
 using System.Collections; // pro IEnumerator, přidej nahoru, pokud tam ještě není
-using System.Collections.Generic; // přidej nahoru, pokud tam ještě není
 
 public class Selector : NetworkBehaviour
 {
     
-    [Header("Výběr troopů obdélníkem")]
+    [Header("Zem")]
+    [Tooltip("Vrstva terénu – pro IWantAGroundPoint")]
     [SerializeField] private LayerMask groundLayerMask;
-    [SerializeField] private Material selectionBoxMaterial; // volitelné, jinak default modrá
-    [SerializeField] private float boxVisualHeight = 0.05f;
 
-    private enum TroopBoxState { None, FirstPointSet, TroopsSelected }
-    private TroopBoxState boxState = TroopBoxState.None;
-    private Vector3 boxFirstPoint;
-    private readonly List<Troop> selectedTroops = new();
-
-    private GameObject selectionBoxObject;
-    private Mesh selectionBoxMesh;
     [Header("Input")]
     [SerializeField] private Camera mainCamera;
     [SerializeField] private LayerMask buildingLayer;
@@ -44,11 +35,6 @@ public class Selector : NetworkBehaviour
     public Building SelectedBuilding => selectedBuilding;
     public Troop SelectedTroop => selectedTroop;
 
-    /// <summary>Vyvolá se po dokončení box-selectu (i s prázdným seznamem, pokud nic nenašel).</summary>
-    public event Action<IReadOnlyList<Troop>> OnTroopsSelected;
-    /// <summary>Vyvolá se, když se probíhající box-select zruší cancel akcí.</summary>
-    public event Action OnBoxSelectCancelled;
-
 
     private void Awake()
     {
@@ -70,67 +56,22 @@ public class Selector : NetworkBehaviour
     {
         yield return new WaitUntil(() => InputManager.StaticClass != null);
 
-        InputManager.StaticClass.Controls.UI.Click.performed += OnSelectStarted;
         InputManager.StaticClass.Controls.UI.Click.canceled += OnSelectCanceled;
-        InputManager.StaticClass.Controls.UI.RightClick.performed += OnCancelPerformed;
     }
 
     public override void OnNetworkDespawn()
     {
         if (!IsOwner)
             return;
-        InputManager.StaticClass.Controls.UI.Click.performed -= OnSelectStarted;
-        InputManager.StaticClass.Controls.UI.Click.canceled -= OnSelectStarted;
-        InputManager.StaticClass.Controls.UI.RightClick.performed -= OnCancelPerformed;
+        InputManager.StaticClass.Controls.UI.Click.canceled -= OnSelectCanceled;
     }
 
-    /// <summary>Mouse/tlačítko DOLŮ - jediná role: případně založit první bod box-selectu.</summary>
-    private void OnSelectStarted(InputAction.CallbackContext ctx)
-    {
-        if (IsPointerOverUI())
-            return;
-
-        // Box-select smí začít tažením jen z čistého None stavu a jen když stisk
-        // netrefil budovu/trooba - jinak by to kradlo klik, který má na Up
-        // dokončit normální select/pohyb (viz OnSelectCanceled).
-        if (boxState != TroopBoxState.None)
-            return;
-
-        if (ClickHitsSelectableObject())
-            return;
-
-        if (TryGetGroundPoint(out Vector3 point))
-            StartBoxSelect(point);
-    }
-
-    /// <summary>Mouse/tlačítko NAHORU - dokončí box-select, zadá pohyb, nebo vybere budovu/trooba.</summary>
+    /// <summary>Puštění tlačítka myši – vybere budovu/trooba pod kurzorem, jinak zruší výběr.</summary>
     private void OnSelectCanceled(InputAction.CallbackContext ctx)
     {
         if (IsPointerOverUI())
             return;
 
-        // Právě probíhá tažení obdélníku (první bod padl na Down) - Up ho dokončí.
-        if (boxState == TroopBoxState.FirstPointSet)
-        {
-            if (TryGetGroundPoint(out Vector3 point))
-                FinishBoxSelect(point);
-            else
-                CancelBoxSelect(); // myš mimo mapu/zem při puštění - bezpečně zrušit
-            return;
-        }
-
-        // Troopi jsou už vybraní z předchozího obdélníku - klik teď zadává cíl pohybu.
-        if (boxState == TroopBoxState.TroopsSelected)
-        {
-            if (TryGetGroundPoint(out Vector3 groundPoint))
-            {
-                IssueMoveCommand(groundPoint);
-                CancelBoxSelect();
-            }
-            return;
-        }
-
-        // boxState == None - normální klik: vyber budovu/trooba pod kurzorem, jinak deselect.
         Ray ray = GetMouseRay();
         LayerMask combinedMask = buildingLayer | troopLayer;
 
@@ -154,22 +95,6 @@ public class Selector : NetworkBehaviour
         Deselect();
     }
 
-    private bool ClickHitsSelectableObject()
-    {
-        LayerMask combinedMask = buildingLayer | troopLayer;
-        return Physics.Raycast(GetMouseRay(), maxRaycastDistance, combinedMask);
-    }
-
-    private void OnCancelPerformed(InputAction.CallbackContext ctx)
-    {
-        if (boxState == TroopBoxState.None)
-            return;
-
-        Debug.Log("[Selector] Box-select zrušen cancel akcí.");
-        CancelBoxSelect();
-        OnBoxSelectCancelled?.Invoke();
-    }
-
 private bool IsPointerOverUI()
 {
     return UnityEngine.EventSystems.EventSystem.current != null &&
@@ -180,61 +105,6 @@ private Ray GetMouseRay()
 {
     Vector2 mousePos = Mouse.current.position.ReadValue();
     return mainCamera.ScreenPointToRay(mousePos);
-}
-
-// ---------- Box select troopů ----------
-
-private void StartBoxSelect(Vector3 point)
-{
-    Deselect(); // zruší aktuální výběr a vyčistí inspector
-    boxFirstPoint = point;
-    boxState = TroopBoxState.FirstPointSet;
-    ShowSelectionBoxVisual();
-    Debug.Log("[Selector] První bod výběru nastaven.");
-}
-
-private void FinishBoxSelect(Vector3 point)
-{
-    Rect boxXZ = GetXZRect(boxFirstPoint, point);
-    selectedTroops.Clear();
-
-    ulong myId = NetworkManager.Singleton.LocalClientId;
-    Troop[] allTroops = FindObjectsByType<Troop>(FindObjectsSortMode.None);
-
-    foreach (Troop troop in allTroops)
-    {
-        if (troop == null || troop.TeamId.Value != myId)
-            continue;
-
-        Vector3 pos = troop.transform.position;
-        if (boxXZ.Contains(new Vector2(pos.x, pos.z)))
-            selectedTroops.Add(troop);
-    }
-
-    Debug.Log($"[Selector] Vybráno {selectedTroops.Count} troopů.");
-
-    HideSelectionBoxVisual();
-    boxState = selectedTroops.Count > 0 ? TroopBoxState.TroopsSelected : TroopBoxState.None;
-
-    OnTroopsSelected?.Invoke(selectedTroops);
-}
-
-private void IssueMoveCommand(Vector3 destination)
-{
-    int groupSize = selectedTroops.Count;
-    for (int i = 0; i < selectedTroops.Count; i++)
-    {
-        if (selectedTroops[i] != null)
-        {
-            selectedTroops[i]?.RequestMove(destination, i, groupSize);
-        }
-        else
-        {
-            Debug.LogWarning($"[Selector] Troop na indexu {i} je null, nelze poslat příkaz k pohybu.");
-        }
-    }
-
-    Debug.Log($"[Selector] Poslal jsem {groupSize} troopů na {destination}.");
 }
 
 // Čekají na příští select klik (mouse up) a teprve pak vrátí výsledek raycastu přes callback.
@@ -308,75 +178,6 @@ public IEnumerator IWantAGroundPoint(Action<Vector3?> callback)
     callback?.Invoke(result);
 }
 
-private void CancelBoxSelect()
-{
-    boxState = TroopBoxState.None;
-    selectedTroops.Clear();
-    HideSelectionBoxVisual();
-}
-
-private Rect GetXZRect(Vector3 a, Vector3 b)
-{
-    float xMin = Mathf.Min(a.x, b.x);
-    float xMax = Mathf.Max(a.x, b.x);
-    float zMin = Mathf.Min(a.z, b.z);
-    float zMax = Mathf.Max(a.z, b.z);
-    return new Rect(xMin, zMin, xMax - xMin, zMax - zMin);
-}
-
-// ---------- Vizuál obdélníku ----------
-
-private void ShowSelectionBoxVisual()
-{
-    if (selectionBoxObject == null)
-    {
-        selectionBoxObject = new GameObject("SelectionBoxVisual");
-        MeshFilter mf = selectionBoxObject.AddComponent<MeshFilter>();
-        MeshRenderer mr = selectionBoxObject.AddComponent<MeshRenderer>();
-
-        selectionBoxMesh = new Mesh();
-        mf.mesh = selectionBoxMesh;
-        mr.material = selectionBoxMaterial != null ? selectionBoxMaterial : CreateDefaultTransparentBlue();
-        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        mr.receiveShadows = false;
-    }
-
-    selectionBoxObject.SetActive(true);
-}
-
-private void HideSelectionBoxVisual()
-{
-    if (selectionBoxObject != null)
-        selectionBoxObject.SetActive(false);
-}
-
-private void UpdateSelectionBoxVisual(Vector3 a, Vector3 b)
-{
-    if (selectionBoxMesh == null)
-        return;
-
-    Rect rect = GetXZRect(a, b);
-    float y = Mathf.Max(a.y, b.y) + boxVisualHeight;
-
-    Vector3 p0 = new Vector3(rect.xMin, y, rect.yMin);
-    Vector3 p1 = new Vector3(rect.xMax, y, rect.yMin);
-    Vector3 p2 = new Vector3(rect.xMax, y, rect.yMax);
-    Vector3 p3 = new Vector3(rect.xMin, y, rect.yMax);
-
-    selectionBoxMesh.Clear();
-    selectionBoxMesh.vertices = new[] { p0, p1, p2, p3 };
-    // dvě strany trojúhelníků, ať je vidět shora i zdola
-    selectionBoxMesh.triangles = new[] { 0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2 };
-    selectionBoxMesh.RecalculateNormals();
-    selectionBoxMesh.RecalculateBounds();
-}
-
-private Material CreateDefaultTransparentBlue()
-{
-    Material mat = new Material(Shader.Find("Sprites/Default"));
-    mat.color = new Color(0.2f, 0.5f, 1f, 0.25f);
-    return mat;
-}
 private void Update()
 {
     if (!IsOwner)
@@ -387,11 +188,6 @@ private void Update()
     {
         inspectorHoverUpdateTimer = 0f;
         UpdateInspectorHover();
-    }
-
-    if (boxState == TroopBoxState.FirstPointSet && TryGetGroundPoint(out Vector3 currentPoint))
-    {
-        UpdateSelectionBoxVisual(boxFirstPoint, currentPoint);
     }
 
     // Klávesa Q zbourá budovu pod myší
@@ -445,7 +241,7 @@ private void UpdateInspectorHover()
     Building building = null;
     Troop troop = null;
     Resource resource = null;
-    bool canHover = boxState == TroopBoxState.None && !IsPointerOverUI();
+    bool canHover = !IsPointerOverUI();
     if (canHover && Physics.Raycast(GetMouseRay(), out RaycastHit hit, maxRaycastDistance, buildingLayer | troopLayer | resourceLayer))
     {
         building = hit.collider.GetComponentInParent<Building>();

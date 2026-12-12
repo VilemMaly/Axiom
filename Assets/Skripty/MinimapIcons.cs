@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -38,6 +39,20 @@ public class MinimapIcons : MonoBehaviour
     [SerializeField] private Color friendlyColor = new Color(0.2f, 0.6f, 1f, 0.9f);
     [SerializeField] private Color enemyColor = new Color(1f, 0.25f, 0.2f, 0.9f);
 
+    [Header("Vlaječky úkolů skupin")]
+    [Tooltip("Modrá vlaječka – obrana.")]
+    [SerializeField] private Sprite defendFlagSprite;
+    [Tooltip("Červená vlaječka – útok.")]
+    [SerializeField] private Sprite attackFlagSprite;
+    [Tooltip("Zelená vlaječka – těžba a vykládání.")]
+    [SerializeField] private Sprite harvestFlagSprite;
+    [Tooltip("Žlutá vlaječka – začátek a konec hlídky.")]
+    [SerializeField] private Sprite patrolFlagSprite;
+    [Tooltip("Velikost vlaječky v procentech šířky minimapy.")]
+    [SerializeField] private float flagIconPercent = 12f;
+    [Tooltip("Bod vlaječky, který leží přesně na místě úkolu (0.15, 0.05 = pata tyče vlevo dole).")]
+    [SerializeField] private Vector2 flagPivot = new Vector2(0.15f, 0.05f);
+
     [Header("Obnovování")]
     [Tooltip("Jak často se ikony přepočítají (sekundy).")]
     [SerializeField] private float refreshInterval = 0.1f;
@@ -52,6 +67,11 @@ public class MinimapIcons : MonoBehaviour
     private List<Image> backgrounds = new List<Image>();
     private List<Image> icons = new List<Image>();
     private int usedIcons;
+
+    // Vlaječky mají vlastní seznam a vlastní rodiče, aby byly vždy nad ikonami
+    private RectTransform flagContainer;
+    private List<Image> flags = new List<Image>();
+    private int usedFlags;
 
     private void Awake()
     {
@@ -123,6 +143,126 @@ public class MinimapIcons : MonoBehaviour
         {
             if (backgrounds[i].gameObject.activeSelf) backgrounds[i].gameObject.SetActive(false);
         }
+
+        RefreshFlags();
+    }
+
+    /// <summary>
+    /// Ukáže vlaječky na místech úkolů skupin místního hráče.
+    /// Úkoly zná klient sám, protože je zadává (TroopGroup si je pamatuje i u klienta).
+    /// </summary>
+    private void RefreshFlags()
+    {
+        usedFlags = 0;
+
+        TroopInteractor interactor = GetLocalInteractor();
+        if (interactor != null)
+        {
+            foreach (TroopGroup group in interactor.MyGroups)
+            {
+                if (group == null) continue;
+                PlaceGroupFlags(group);
+            }
+        }
+
+        // Vlaječky, které tentokrát nebyly potřeba, schováme
+        for (int i = usedFlags; i < flags.Count; i++)
+        {
+            if (flags[i].gameObject.activeSelf) flags[i].gameObject.SetActive(false);
+        }
+
+        // Nové ikony se přidávají na konec – vlaječky posuneme zpátky nahoru
+        if (flagContainer != null) flagContainer.SetAsLastSibling();
+    }
+
+    // Podle úkolu skupiny položí jednu nebo dvě vlaječky
+    private void PlaceGroupFlags(TroopGroup group)
+    {
+        if (group.Task == TroopGroupTask.Harvest)
+        {
+            if (!group.HasHarvestPoints) return;
+            PlaceFlag(group.HarvestPoint, harvestFlagSprite);
+            PlaceFlag(group.DepositPoint, harvestFlagSprite);
+        }
+        else if (group.Task == TroopGroupTask.Patrol)
+        {
+            PlaceFlag(group.PatrolStart, patrolFlagSprite);
+            PlaceFlag(group.PatrolEnd, patrolFlagSprite);
+        }
+        else if (group.Task == TroopGroupTask.Defend)
+        {
+            PlaceFlag(group.ObjectivePosition, defendFlagSprite);
+        }
+        else if (group.Task == TroopGroupTask.Attack)
+        {
+            PlaceFlag(group.ObjectivePosition, attackFlagSprite);
+        }
+    }
+
+    // TroopInteractor místního hráče (nebo null, dokud se hráč nespawnul)
+    private TroopInteractor GetLocalInteractor()
+    {
+        NetworkManager manager = NetworkManager.Singleton;
+        if (manager == null || manager.LocalClient == null) return null;
+        if (manager.LocalClient.PlayerObject == null) return null;
+        return manager.LocalClient.PlayerObject.GetComponent<TroopInteractor>();
+    }
+
+    /// <summary>
+    /// Umístí další volnou vlaječku na místo úkolu a dá jí obrázek podle úkolu.
+    /// </summary>
+    private void PlaceFlag(Vector3 worldPosition, Sprite sprite)
+    {
+        if (sprite == null) return;
+
+        Vector3 viewport = minimapCamera.WorldToViewportPoint(worldPosition);
+        if (viewport.x < 0f || viewport.x > 1f || viewport.y < 0f || viewport.y > 1f) return;
+
+        if (usedFlags >= flags.Count) CreateFlag();
+
+        Image flag = flags[usedFlags];
+        usedFlags++;
+
+        Rect rect = minimapRect.rect;
+        float size = rect.width * flagIconPercent / 100f;
+
+        RectTransform flagRect = flag.rectTransform;
+        flagRect.anchoredPosition = new Vector2(viewport.x * rect.width, viewport.y * rect.height);
+        flagRect.sizeDelta = new Vector2(size, size);
+        flag.sprite = sprite;
+
+        if (!flag.gameObject.activeSelf) flag.gameObject.SetActive(true);
+    }
+
+    /// <summary>
+    /// Vytvoří jednu vlaječku (a při prvním volání i objekt, který vlaječky drží).
+    /// </summary>
+    private void CreateFlag()
+    {
+        if (flagContainer == null)
+        {
+            GameObject containerObject = new GameObject("MinimapFlags", typeof(RectTransform));
+            containerObject.transform.SetParent(transform, false);
+            flagContainer = containerObject.GetComponent<RectTransform>();
+            // Kontejner je stejně velký jako minimapa, pozice vlaječek pak počítáme stejně jako u ikon
+            flagContainer.anchorMin = Vector2.zero;
+            flagContainer.anchorMax = Vector2.one;
+            flagContainer.offsetMin = Vector2.zero;
+            flagContainer.offsetMax = Vector2.zero;
+        }
+
+        GameObject flagObject = new GameObject("TaskFlag", typeof(RectTransform), typeof(Image));
+        flagObject.transform.SetParent(flagContainer, false);
+        Image flag = flagObject.GetComponent<Image>();
+        flag.raycastTarget = false; // kliknutí musí projít na minimapu
+        flag.preserveAspect = true;
+
+        RectTransform flagRect = flag.rectTransform;
+        flagRect.anchorMin = Vector2.zero;
+        flagRect.anchorMax = Vector2.zero;
+        flagRect.pivot = flagPivot;
+
+        flags.Add(flag);
     }
 
     /// <summary>

@@ -163,6 +163,7 @@ public class TroopSpawner : NetworkBehaviour
         if (interactor == null || !interactor.isAllowedToSpawn(troop))
         {
             Debug.Log("Hráč to nemůže spawnout, protože by překročil limit jednotek pro hráče");
+            NotifyTroopLimitReached(requestingClientId, troop);
             NotifySpawnRequestRejected(requestingClientId, groupId, spriteIndex);
             return;
         }
@@ -170,6 +171,7 @@ public class TroopSpawner : NetworkBehaviour
         if (!GetComponent<PlayerTechnology>().CheckTroopResearched(troop))
         {
             Debug.Log("Klient nemá vyzkoumanou tu jednotku, nemůže ji spawnout");
+            NotifyTroopNotResearched(requestingClientId, troop);
             NotifySpawnRequestRejected(requestingClientId, groupId, spriteIndex);
             return;
         }
@@ -218,6 +220,31 @@ public class TroopSpawner : NetworkBehaviour
             return;
         }
         NotifySpawnRequestAccepted(requestingClientId, groupId, spriteIndex, troop.Type);
+    }
+
+    /// <summary>
+    /// Server: ukáže hráči upozornění, že jednotek tohoto typu už má maximum.
+    /// </summary>
+    private void NotifyTroopLimitReached(ulong clientId, Troop troop)
+    {
+        HudNotification notification = HudNotifications.Create(NotificationType.Warning,
+            "Limit jednotek",
+            $"Jednotku {troop.Type} už nelze vyrobit. Maximum je {troop.MaxTroopAmount}.");
+        notification.Key = "troop_limit_" + troop.Type;
+        HudNotifications.SendToPlayer(clientId, notification);
+    }
+
+    /// <summary>
+    /// Server: ukáže hráči upozornění, že jednotku ještě nemá vyzkoumanou.
+    /// </summary>
+    private void NotifyTroopNotResearched(ulong clientId, Troop troop)
+    {
+        HudNotification notification = HudNotifications.Create(NotificationType.Warning,
+            "Nevyzkoumáno",
+            $"Jednotku {troop.Type} nemáš vyzkoumanou. Nejdřív ji odemkni ve výzkumu.");
+        notification.Key = "troop_not_researched_" + troop.Type;
+        notification.Action = NotificationAction.OpenResearch;
+        HudNotifications.SendToPlayer(clientId, notification);
     }
 
     private void NotifySpawnRequestAccepted(ulong requestingClientId, int groupId, int spriteIndex, TroopType troopType)

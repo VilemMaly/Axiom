@@ -311,6 +311,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
         UpdateStatusBarVisibility();
 
         NoEnergy.OnValueChanged += OnNoEnergyChanged;
+        IsConnected.OnValueChanged += OnIsConnectedChanged;
         UpdateNoEnergyIcon();
     }
 
@@ -321,6 +322,7 @@ public abstract class Building : NetworkBehaviour, IDamageable
         RevealsFog.OnValueChanged -= OnRevealsFogChanged;
         IsConstructionComplete.OnValueChanged -= OnConstructionCompleteChanged;
         NoEnergy.OnValueChanged -= OnNoEnergyChanged;
+        IsConnected.OnValueChanged -= OnIsConnectedChanged;
         onDestroy();
         IsOperational = false;
         // OnNetworkDespawn can run as part of disconnect cleanup, after the
@@ -472,14 +474,24 @@ public abstract class Building : NetworkBehaviour, IDamageable
         UpdateNoEnergyIcon();
     }
 
+    private void OnIsConnectedChanged(bool previousValue, bool newValue)
+    {
+        UpdateNoEnergyIcon();
+    }
+
     /// <summary>
     /// Ukáže ikonu "nemá elektřinu" nad budovou. Vidí ji jen majitel budovy –
     /// nepřítel nemá vědět, že budova nefunguje.
+    /// Ikona svítí, když v síti chybí elektřina, nebo když budova (spotřebič)
+    /// není do sítě vůbec připojená – pak se k ní elektřina nedostane.
     /// </summary>
     private void UpdateNoEnergyIcon()
     {
         if (statusBar == null) return;
-        statusBar.SetNoEnergyIcon(NoEnergy.Value && IsMine());
+
+        bool notConnected = IsEnergyConsumer && !IsConnected.Value;
+        bool show = (NoEnergy.Value || notConnected) && IsMine();
+        statusBar.SetNoEnergyIcon(show);
     }
 
     private void UpdateBuildingObstacle()

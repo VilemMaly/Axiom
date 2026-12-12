@@ -175,9 +175,28 @@ public class AIPlayer : NetworkBehaviour
         }
     }
 
+    /// <summary>
+    /// Najde zem (vrstva Ground) pod bodem nebo nad ním, ať budova stojí na terénu
+    /// stejně jako u hráče. Když zem nenajde, vrátí původní bod.
+    /// </summary>
+    private Vector3 FindGroundPosition(Vector3 point)
+    {
+        // Paprsek začíná vysoko nad bodem, takže najde zem i když je bod pod terénem
+        Vector3 rayStart = point + Vector3.up * 50f;
+        int groundMask = LayerMask.GetMask("Ground");
+
+        RaycastHit hit;
+        if (Physics.Raycast(rayStart, Vector3.down, out hit, 200f, groundMask, QueryTriggerInteraction.Ignore))
+            return hit.point;
+
+        Debug.LogWarning($"[AIPlayer] {name}: pod bodem {point} není zem (Ground), budova stojí na původním místě.");
+        return point;
+    }
+
     private void SpawnBuilding(GameObject prefab, Transform spawnPoint)
     {
-        GameObject instance = Instantiate(prefab, spawnPoint.position, spawnPoint.rotation);
+        Vector3 position = FindGroundPosition(spawnPoint.position);
+        GameObject instance = Instantiate(prefab, position, spawnPoint.rotation);
         Building building = instance.GetComponent<Building>();
         if (building == null)
         {

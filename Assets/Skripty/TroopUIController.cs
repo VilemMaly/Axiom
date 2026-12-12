@@ -49,8 +49,15 @@ public class TroopUIController : MonoBehaviour
     [SerializeField] private float maxGroundRaycastDistance = 200f;
     public MainUI mainUI;
 
+    [Header("Vlajky rozkazů")]
+    [Tooltip("Staví vlajky na místa rozkazů. Když chybí, najde se na stejném objektu.")]
+    [SerializeField] private OrderFlags orderFlags;
+
     public Image hoverImage;
     private bool hovering = false;
+
+    // Tlačítko jednotky, na kterém hráč stiskl myš (nebo null)
+    private TroopSpawnButton pressedSpawnButton;
 
     [SerializeField] private TroopSpawner troopSpawner;
     private InputSystem_Actions controls;
@@ -392,8 +399,28 @@ public class TroopUIController : MonoBehaviour
             {
                 TroopType troopType = troopButton.troopType;
                 TroopHovering(troopType);
+                // Zapamatujeme tlačítko – puštění nad ním samým znamená obyčejné kliknutí
+                pressedSpawnButton = troopButton;
+            }
+            else if (troopButton != null)
+            {
+                // Zamčená jednotka se na server vůbec nepošle, takže upozornění ukážeme tady
+                ShowTroopNotResearched(troopButton.troopType);
             }
         }
+    }
+
+    /// <summary>
+    /// Ukáže upozornění, že jednotka ještě není vyzkoumaná.
+    /// </summary>
+    private void ShowTroopNotResearched(TroopType troopType)
+    {
+        HudNotification notification = HudNotifications.Create(NotificationType.Warning,
+            "Nevyzkoumáno",
+            $"Jednotku {troopType} nemáš vyzkoumanou. Nejdřív ji odemkni ve výzkumu.");
+        notification.Key = "troop_not_researched_" + troopType;
+        notification.Action = NotificationAction.OpenResearch;
+        HudNotifications.Show(notification);
     }
 
     public void MouseCursorReleased()
@@ -433,12 +460,41 @@ public class TroopUIController : MonoBehaviour
 
 
             }
+
+            // Kliknutí na tlačítko jednotky (stisk i puštění nad ním) přidá jednotku do prvního volného slotu
+            TroopSpawnButton releasedButton = uiElement.GetComponent<TroopSpawnButton>();
+            if (releasedButton != null && releasedButton == pressedSpawnButton && hovering)
+                SpawnIntoFreeSlot(currentTroopType);
         }
+        pressedSpawnButton = null;
         if (hovering)
         {
             hoverImage.gameObject.SetActive(false);
             hovering = false;
         }
+    }
+
+    /// <summary>
+    /// Požádá o jednotku do prvního volného slotu vybrané skupiny.
+    /// Když je skupina plná, nic se nestane.
+    /// </summary>
+    private void SpawnIntoFreeSlot(TroopType troopType)
+    {
+        if (selectedTroopGroup == null || troopSpawner == null || troopSlots == null)
+            return;
+
+        foreach (TroopSlot troopSlot in troopSlots)
+        {
+            if (troopSlot == null || troopSlot.hasTroop) continue;
+
+            // Slot hned označíme jako obsazený, ať další rychlé kliknutí nevybere stejný.
+            // Když server žádost odmítne, TroopSpawnRejected slot zase uvolní.
+            troopSlot.hasTroop = true;
+            troopSpawner.RequestSpawnTroopOfType(troopType, selectedTroopGroup, troopSlot.SlotIndex);
+            return;
+        }
+
+        Debug.Log("[TroopUIController] Skupina je plná, jednotku nelze přidat");
     }
 
     /// <summary>Začne výběr cílového bodu pro rozkaz bránit.</summary>
@@ -487,6 +543,8 @@ public class TroopUIController : MonoBehaviour
         }
 
         selectedTroopGroup.SetTask(TroopGroupTask.Scout);
+        // Průzkum nemá žádné místo, staré vlajky skupiny smažeme
+        if (orderFlags != null) orderFlags.ClearFlags(selectedTroopGroup);
     }
 
     // Zpracuje jedno kliknutí při zadávání hlídky.
@@ -520,7 +578,10 @@ public class TroopUIController : MonoBehaviour
         HideHoverImage();
 
         if (selectedTroopGroup != null)
+        {
             selectedTroopGroup.SetPatrol(patrolStartPoint, point);
+            if (orderFlags != null) orderFlags.ShowPatrolFlags(selectedTroopGroup, patrolStartPoint, point);
+        }
 
         mainUI.ToggleTroop();
     }
@@ -556,7 +617,10 @@ public class TroopUIController : MonoBehaviour
         HideHoverImage();
 
         if (selectedTroopGroup != null)
+        {
             selectedTroopGroup.SetHarvestPoints(harvestFirstPoint, point);
+            if (orderFlags != null) orderFlags.ShowHarvestFlags(selectedTroopGroup, harvestFirstPoint, point);
+        }
 
         mainUI.ToggleTroop();
     }
@@ -633,9 +697,11 @@ public class TroopUIController : MonoBehaviour
         {
             case GroundOrder.Defend:
                 group.SetTask(TroopGroupTask.Defend, hit.point);
+                if (orderFlags != null) orderFlags.ShowDefendFlag(group, hit.point);
                 break;
             case GroundOrder.Attack:
                 group.SetTask(TroopGroupTask.Attack, hit.point);
+                if (orderFlags != null) orderFlags.ShowAttackFlag(group, hit.point);
                 break;
         }
         mainUI.ToggleTroop();
@@ -722,6 +788,10 @@ public class TroopUIController : MonoBehaviour
     void Start()
     {
         hoverImage.gameObject.SetActive(false);
+        // Ikony mají různý poměr stran – bez tohoto by se roztáhly do tvaru obrázku
+        hoverImage.preserveAspect = true;
+
+        if (orderFlags == null) orderFlags = GetComponent<OrderFlags>();
 
         troopSpawner = GetComponent<TroopSpawner>();
         if(troopSpawner == null)

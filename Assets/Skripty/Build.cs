@@ -107,20 +107,25 @@ public class Build : NetworkBehaviour
             $"Prefab='{entry.prefab.name}'"
         );
 
-        // Core lze postavit bez Cargo (bootstrap) - u všeho ostatního musí žádost
-        // reálně přijít od vlastního Cargo, které je fyzicky u místa stavby.
+        // Nevyzkoumanou budovu vůbec nestavíme a hráči řekneme proč
+        PlayerTechnology technology = GetComponent<PlayerTechnology>();
+        if (technology != null && !technology.CheckBuildingResearched(entry.type))
+        {
+            Debug.Log($"[Build] Budova '{entry.buildingName}' není vyzkoumaná -> stavba zamítnuta.");
+            NotifyNotResearched(requestingClientId, entry.type);
+            return;
+        }
+
+        // Core lze postavit bez Cargo (bootstrap) - u všeho ostatního musí budovu
+        // dostavět Cargo. Když hráč žádné nemá, upozorníme ho (staveniště ale necháme).
         if (entry.type != Building.BuildingType.Core)
         {
-            Debug.Log(
-                $"[Build] Kontrola Cargo | " +
-                $"Budova='{entry.buildingName}' | " +
-                $"Player={requestingClientId}"
-            );
-
-            Debug.Log(
-                $"[Build] Cargo je v povolené vzdálenosti | " +
-                $"Budova='{entry.buildingName}'"
-            );
+            TroopInteractor troopInteractor = GetComponent<TroopInteractor>();
+            if (troopInteractor != null && !troopInteractor.HasTroopOfType(TroopType.Cargo))
+            {
+                Debug.Log($"[Build] Hráč {requestingClientId} nemá žádné Cargo -> budova se sama nedostaví.");
+                NotifyNoCargo(requestingClientId);
+            }
         }
         else
         {
@@ -189,5 +194,30 @@ public class Build : NetworkBehaviour
             $"Budova='{entry.buildingName}' | " +
             $"Type={entry.type}"
         );
+    }
+
+    /// <summary>
+    /// Server: upozorní hráče, že budovu ještě nemá vyzkoumanou.
+    /// </summary>
+    private void NotifyNotResearched(ulong clientId, Building.BuildingType buildingType)
+    {
+        HudNotification notification = HudNotifications.Create(NotificationType.Warning,
+            "Nevyzkoumáno",
+            $"Budovu {buildingType} nemáš vyzkoumanou. Nejdřív ji odemkni ve výzkumu.");
+        notification.Key = "building_not_researched_" + buildingType;
+        notification.Action = NotificationAction.OpenResearch;
+        HudNotifications.SendToPlayer(clientId, notification);
+    }
+
+    /// <summary>
+    /// Server: upozorní hráče, že nemá žádné Cargo, takže se budova nedostaví.
+    /// </summary>
+    private void NotifyNoCargo(ulong clientId)
+    {
+        HudNotification notification = HudNotifications.Create(NotificationType.Warning,
+            "Chybí Cargo",
+            "Nemáš žádné Cargo vozidlo. Bez něj se budova nepostaví – vyrob si Cargo.");
+        notification.Key = "no_cargo_for_building";
+        HudNotifications.SendToPlayer(clientId, notification);
     }
 }

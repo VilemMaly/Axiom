@@ -300,6 +300,23 @@ public class TroopInteractor : NetworkBehaviour
         targetGroup.AddUnit(troop);
     }
 
+    /// <summary>
+    /// Server: vrátí true, když má hráč alespoň jednu živou jednotku daného typu (např. Cargo).
+    /// </summary>
+    public bool HasTroopOfType(TroopType type)
+    {
+        foreach (TroopGroup group in myGroups)
+        {
+            if (group == null) continue;
+
+            foreach (Troop troop in group.Units)
+            {
+                if (troop != null && troop.Type == type) return true;
+            }
+        }
+        return false;
+    }
+
     public bool isAllowedToSpawn(Troop troopToSpawn)
     {
         if (!IsServer || troopToSpawn == null)

@@ -312,6 +312,7 @@ MonoBehaviour:
   hideWhenFull: 0
   fullColor: {r: 0, g: 1, b: 0, a: 1}
   emptyColor: {r: 1, g: 0, b: 0, a: 1}
+  noEnergyIcon: {fileID: 0}
 --- !u!114 &891049449275224835
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -346,6 +347,8 @@ MonoBehaviour:
     m_Bits: 8
   groupSpriteIndex: 0
   formationSpacing: 3
+  avoidOtherUnits: 1
+  avoidanceRadiusScale: 0.5
   positionSyncInterval: 1
   positionSyncTolerance: 2
   buildingLayerMask:

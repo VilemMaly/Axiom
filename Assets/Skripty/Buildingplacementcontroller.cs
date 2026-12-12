@@ -164,6 +164,14 @@ public class BuildingPlacementController : NetworkBehaviour
         if (!IsOwner) return;
         if (prefabIndex < 0 || prefabIndex >= buildablePrefabs.Count) return;
 
+        // Nevyzkoumanou budovu nemá smysl umisťovat – server by ji stejně zamítl
+        Building building = buildablePrefabs[prefabIndex].GetComponent<Building>();
+        if (building != null && !IsBuildingResearched(building.Type))
+        {
+            ShowBuildingNotResearched(building.Type);
+            return;
+        }
+
         CancelPlacement(); // ukliď případný předchozí ghost
 
         _selectedPrefabIndex = prefabIndex;
@@ -179,6 +187,29 @@ public class BuildingPlacementController : NetworkBehaviour
 
         // Panel budov by při stavění překážel – zavřeme ho, po stavění se zase otevře.
         if (mainUI != null) mainUI.CloseBuildingPanel();
+    }
+
+    /// <summary>
+    /// Klient: zjistí, jestli má hráč budovu vyzkoumanou (seznam výzkumů posílá server přes ClientRpc).
+    /// </summary>
+    private bool IsBuildingResearched(Building.BuildingType buildingType)
+    {
+        PlayerTechnology technology = GetComponent<PlayerTechnology>();
+        if (technology == null) return true;
+        return technology.CheckBuildingResearched(buildingType);
+    }
+
+    /// <summary>
+    /// Ukáže upozornění, že budova ještě není vyzkoumaná.
+    /// </summary>
+    private void ShowBuildingNotResearched(Building.BuildingType buildingType)
+    {
+        HudNotification notification = HudNotifications.Create(NotificationType.Warning,
+            "Nevyzkoumáno",
+            $"Budovu {buildingType} nemáš vyzkoumanou. Nejdřív ji odemkni ve výzkumu.");
+        notification.Key = "building_not_researched_" + buildingType;
+        notification.Action = NotificationAction.OpenResearch;
+        HudNotifications.Show(notification);
     }
 
     /// <summary>

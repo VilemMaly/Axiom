@@ -86,6 +86,18 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     private float navMeshSampleRadius = 10f;
     [SerializeField] private float formationSpacing = 1.5f;
 
+    [Header("Vyhýbání jiným jednotkám")]
+    [Tooltip("Jednotky se mezi sebou obcházejí (NavMesh avoidance).")]
+    [SerializeField] private bool avoidOtherUnits = true;
+    [Tooltip("Kolikrát se zmenší kulatý hitbox pro vyhýbání (1 = jak je v NavMeshAgentovi, 0.5 = poloviční). " +
+             "Menší kruh = jednotky se k sobě víc přiblíží a míň se zasekávají.")]
+    [SerializeField, Range(0.1f, 1f)] private float avoidanceRadiusScale = 0.5f;
+
+    // Kdy znovu zkusit postavit agenta na NavMesh, když se to po spawnu nepovedlo
+    private float nextAgentPlaceTry;
+    // Varování "nenašel NavMesh" vypíšeme jen jednou, ať nezaplaví konzoli
+    private bool agentPlaceWarningLogged;
+
     [Header("Synchronizace pozice")]
     [SerializeField] private float positionSyncInterval = 1f;
     [SerializeField] private float positionSyncTolerance = 2f;
@@ -186,7 +198,7 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     public virtual void StopCurrentTask()
     {
         if (!IsServer) return;
-        if (Agent != null) Agent.isStopped = true;
+        if (IsAgentReady()) Agent.isStopped = true;
         GetComponent<GenericAttacker>()?.ClearCommandedTargetServer();
     }
 
@@ -321,6 +333,9 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         statusBar.SetValue(Health.Value, MaxHealth);
         Health.OnValueChanged += OnHealthChanged;
 
+        // Musí být před OnSpawned – Cargo si tam vyhýbání zase vypne
+        SetupAvoidance();
+
         OnSpawned();
 
         troopMaterial = GetComponent<TroopMaterial>();
@@ -331,10 +346,7 @@ public abstract class Troop : NetworkBehaviour, IDamageable
             SetVisibilityLocally(isVisible.Value);
 
         Agent = GetComponent<NavMeshAgent>();
-        Agent.enabled = true;
-        // Vlastní jednotky se nemají navzájem strkat a zasekávat.
-        // NavMesh vyhýbání neumí rozlišit tým, proto se vypíná úplně (nastavuje se všude, ať pohyb sedí i u klienta)
-        Agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
+        PlaceAgentOnNavMesh();
         // isStopped jde nastavit jen agentovi na NavMeshi. Klient, který se připojí,
         // dostane už existující (např. AI) jednotky dřív, než je agent na NavMeshi –
         // bez téhle podmínky Unity hodí chybu a editor se pozastaví (Error Pause).
@@ -389,6 +401,26 @@ public abstract class Troop : NetworkBehaviour, IDamageable
                 $"[Troop-DIAG] {name} NENÍ na NavMeshi hned po spawnu! " +
                 $"Pozice {transform.position} pravděpodobně neodpovídá NavMeshi na tomto klientovi.");
         }
+    }
+
+    /// <summary>
+    /// Zapne nebo vypne vyhýbání jiným jednotkám a zmenší kruh, se kterým se vyhýbají.
+    /// Nastavuje se na serveru i u klienta, ať pohyb všude sedí.
+    /// </summary>
+    private void SetupAvoidance()
+    {
+        NavMeshAgent navAgent = GetComponent<NavMeshAgent>();
+        if (navAgent == null) return;
+
+        if (!avoidOtherUnits)
+        {
+            navAgent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
+            return;
+        }
+
+        navAgent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
+        // Poloměr agenta slouží jen k vyhýbání, cesty po NavMeshi se tím nemění
+        navAgent.radius = navAgent.radius * avoidanceRadiusScale;
     }
 
     public override void OnNetworkDespawn()
@@ -533,6 +565,13 @@ public abstract class Troop : NetworkBehaviour, IDamageable
             return;
         }
 
+        // Agent mimo NavMesh by hodil chybu (a editor by se pozastavil) – zkusíme ho postavit znovu
+        if (!IsAgentReady() && !PlaceAgentOnNavMesh())
+        {
+            Debug.LogWarning($"[Troop] {name} nemůže jít k cíli, není na NavMeshi");
+            return;
+        }
+
         Agent.isStopped = false;
 
         Debug.Log(
@@ -582,12 +621,10 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         if (IsServer)
             return;
 
-        if (!Agent.enabled)
+        if (!IsAgentReady() && !PlaceAgentOnNavMesh())
         {
-            Debug.LogWarning(
-                $"[Troop-DIAG] {name} [CLIENT] Agent nebyl enabled, zapínám znovu.");
-
-            Agent.enabled = true;
+            Debug.LogWarning($"[Troop] {name} [CLIENT] nemůže jít k cíli, není na NavMeshi");
+            return;
         }
 
         bool sampled = NavMesh.SamplePosition(
@@ -906,6 +943,13 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     {
         if (!IsOperational)
             return;
+
+        // Agent se po spawnu nepostavil na NavMesh – zkoušíme to znovu, dokud se to nepovede
+        if (Agent != null && !Agent.enabled && Time.time >= nextAgentPlaceTry)
+        {
+            nextAgentPlaceTry = Time.time + 0.5f;
+            PlaceAgentOnNavMesh();
+        }
         // -----------------------------------------------------
         // Klient -> server kontrola pozice
         // -----------------------------------------------------
@@ -939,6 +983,58 @@ public abstract class Troop : NetworkBehaviour, IDamageable
             UpdateTroop();
             frameCountSinceUpdate = 0;
         }
+    }
+
+    /// <summary>
+    /// Je agent zapnutý a stojí na NavMeshi? Jen pak se mu smí volat SetDestination, isStopped apod.
+    /// </summary>
+    private bool IsAgentReady()
+    {
+        return Agent != null && Agent.enabled && Agent.isOnNavMesh;
+    }
+
+    /// <summary>
+    /// Postaví agenta na nejbližší místo NavMeshe a zapne ho.
+    /// Když NavMesh poblíž není, agenta nechá vypnutého – zapnutí by hodilo chybu
+    /// "Failed to create agent" a editor by se pozastavil (Error Pause). Update to pak zkusí znovu.
+    /// </summary>
+    private bool PlaceAgentOnNavMesh()
+    {
+        if (Agent == null) return false;
+        if (IsAgentReady()) return true;
+
+        // Hledáme NavMesh pro stejný typ agenta, jaký má jednotka
+        NavMeshQueryFilter filter = new NavMeshQueryFilter();
+        filter.agentTypeID = Agent.agentTypeID;
+        filter.areaMask = Agent.areaMask;
+
+        NavMeshHit hit;
+        if (!NavMesh.SamplePosition(transform.position, out hit, navMeshSampleRadius, filter))
+        {
+            if (!agentPlaceWarningLogged)
+            {
+                Debug.LogError($"[Troop] {name} nenašel NavMesh u pozice {transform.position}, agent zůstává vypnutý");
+                agentPlaceWarningLogged = true;
+            }
+            return false;
+        }
+
+        // Agent má "nohy" o baseOffset níž než objekt. Vzdušné jednotky (Bird, Medium)
+        // mají velký baseOffset, takže objekt musí být nad NavMeshem o tuhle výšku,
+        // jinak jsou nohy hluboko pod zemí a agent NavMesh nenajde.
+        float heightOffset = Agent.baseOffset * transform.lossyScale.y;
+        Vector3 agentPosition = hit.position + Vector3.up * heightOffset;
+
+        transform.position = agentPosition;
+        Agent.enabled = true;
+
+        // Pojistka: kdyby se agent po zapnutí sám nepřichytil, přesuneme ho na nalezený bod
+        if (!Agent.isOnNavMesh)
+            Agent.Warp(agentPosition);
+
+        if (Agent.isOnNavMesh)
+            agentPlaceWarningLogged = false;
+        return Agent.isOnNavMesh;
     }
 
     public void SetWalking(bool walking)

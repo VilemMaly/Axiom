@@ -137,7 +137,8 @@ void Update()
         if (buildingCount > building.MaxBuildingAmount)
         {
             Debug.Log($"[BuildingInteractor] Nelze postavit budovu {building.name} (typ {building.Type}) - dosaženo max. počtu {building.MaxBuildingAmount}.");
-        return false;
+            NotifyBuildingLimitReached(clientId, building);
+            return false;
         }
 
         if(!GetComponent<PlayerTechnology>().CheckBuildingResearched(building))
@@ -146,6 +147,18 @@ void Update()
             return false;
         }
         return true;
+    }
+
+    /// <summary>
+    /// Server: ukáže hráči upozornění, že budov tohoto typu už má maximum.
+    /// </summary>
+    private void NotifyBuildingLimitReached(ulong clientId, Building building)
+    {
+        HudNotification notification = HudNotifications.Create(NotificationType.Warning,
+            "Limit budov",
+            $"Budovu {building.Type} už nelze postavit. Maximum je {building.MaxBuildingAmount}.");
+        notification.Key = "building_limit_" + building.Type;
+        HudNotifications.SendToPlayer(clientId, notification);
     }
 
     public bool UnregisterBuilding(Building building)

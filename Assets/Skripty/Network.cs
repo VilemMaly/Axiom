@@ -45,6 +45,21 @@ public class Network : NetworkBehaviour
         Debug.Log($"Network mode: {(localhostMode ? "LOCAL/IP" : "RELAY")}");
     }
 
+    /// <summary>
+    /// Spustí se samo při startu hry, ještě před načtením první scény (i když se hra pustí rovnou z mapy).
+    /// - Hra běží dál i v okně bez focusu. Jinak se okno, na které hráč zrovna neklikl
+    ///   (třeba virtuální hráč v Multiplayer Play Mode), zpomalí a jednotky na něm cukají.
+    /// - Omezí počet snímků. Bez omezení hra jela stovky FPS a dvě instance (editor + virtuální hráč)
+    ///   se praly o procesor a grafiku, takže ta druhá trhaně běžela.
+    /// </summary>
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    private static void SetupFrameRate()
+    {
+        Application.runInBackground = true;
+        Application.targetFrameRate = 60;
+        Debug.Log("[Network] Hra běží i bez focusu okna, snímky omezené na 60 FPS");
+    }
+
     private void Start()
     {
         if (NetworkManager.Singleton != null)

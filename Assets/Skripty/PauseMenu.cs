@@ -20,17 +20,23 @@ public class PauseMenu : NetworkBehaviour
     [Tooltip("Slider citlivosti otáčení kamery při držení kolečka.")]
     [SerializeField] private Slider rotationSlider;
 
+    [Header("Zvuk")]
+    [Tooltip("Slider hlasitosti hudby (0–1). Na nule se hudba vypne.")]
+    [SerializeField] private Slider musicSlider;
+
     [Header("Tlačítka")]
     [Tooltip("Tlačítko Vzdát se.")]
     [SerializeField] private Button surrenderButton;
 
     private CameraController cameraController;
+    private Music music;
 
     public bool IsOpen = false;
 
     private void Start()
     {
         cameraController = GetComponent<CameraController>();
+        music = GetComponent<Music>();
 
         if (menuPanel != null)
             menuPanel.SetActive(false);
@@ -43,6 +49,8 @@ public class PauseMenu : NetworkBehaviour
             moveSpeedSlider.onValueChanged.AddListener(OnMoveSpeedChanged);
         if (rotationSlider != null)
             rotationSlider.onValueChanged.AddListener(OnRotationChanged);
+        if (musicSlider != null)
+            musicSlider.onValueChanged.AddListener(OnMusicVolumeChanged);
         if (surrenderButton != null)
             surrenderButton.onClick.AddListener(OnSurrenderClicked);
     }
@@ -64,6 +72,9 @@ public class PauseMenu : NetworkBehaviour
             if (rotationSlider != null)
                 rotationSlider.SetValueWithoutNotify(cameraController.GetCitlivostOtaceni());
         }
+
+        if (music != null && musicSlider != null)
+            musicSlider.SetValueWithoutNotify(music.GetVolume());
 
         menuPanel.SetActive(true);
         IsOpen = true;
@@ -95,6 +106,12 @@ public class PauseMenu : NetworkBehaviour
     {
         if (cameraController != null)
             cameraController.SetCitlivostOtaceni(value);
+    }
+
+    private void OnMusicVolumeChanged(float value)
+    {
+        if (music != null)
+            music.SetVolume(value);
     }
 
     private void OnSurrenderClicked()

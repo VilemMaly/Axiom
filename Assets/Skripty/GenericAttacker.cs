@@ -143,6 +143,8 @@ public class GenericAttacker : NetworkBehaviour
 
             ParticleSystem.MainModule particleMain = shotParticle.main;
             particleMain.simulationSpace = ParticleSystemSimulationSpace.World;
+
+            SetupShotParticleCollision();
         }
         if(alternateFirePoints)
             fireAnimationLoopDuration = fireAnimationLoopDuration / 2;
@@ -159,6 +161,59 @@ public class GenericAttacker : NetworkBehaviour
         ApplyAttackState();
     }
 
+    /// <summary>
+    /// Částice výstřelu se zničí o zem a budovy, jednotkami proletí.
+    /// Vlastní cíl (i jednotku) zasáhnou přes modul Triggers – viz UpdateShotParticleTrigger.
+    /// </summary>
+    private void SetupShotParticleCollision()
+    {
+        ParticleSystem.CollisionModule collision = shotParticle.collision;
+        collision.enabled = true;
+        collision.type = ParticleSystemCollisionType.World;
+        collision.collidesWith = LayerMask.GetMask("Ground", "Building");
+        // 1 = částice při nárazu ztratí celý život, tedy zmizí
+        collision.lifetimeLoss = 1f;
+
+        ParticleSystem.TriggerModule trigger = shotParticle.trigger;
+        trigger.enabled = true;
+        trigger.enter = ParticleSystemOverlapAction.Kill;
+        trigger.inside = ParticleSystemOverlapAction.Kill;
+        trigger.exit = ParticleSystemOverlapAction.Ignore;
+        trigger.outside = ParticleSystemOverlapAction.Ignore;
+    }
+
+    /// <summary>
+    /// Do modulu Triggers dá jen collider aktuálního cíle, aby se o něj částice zničily.
+    /// Volá se při každé změně cíle (i když cíl zemře nebo zmizí – pak je cíl null).
+    /// </summary>
+    private void UpdateShotParticleTrigger()
+    {
+        if (shotParticle == null)
+            return;
+
+        ParticleSystem.TriggerModule trigger = shotParticle.trigger;
+
+        // Smazat všechny staré collidery. Mazat odzadu, ať se neposouvají indexy.
+        // Takhle zmizí i collider cíle, který už byl zničený.
+        for (int i = trigger.colliderCount - 1; i >= 0; i--)
+        {
+            trigger.RemoveCollider(i);
+        }
+
+        Component targetComponent = lockedTarget as Component;
+        if (targetComponent == null)
+            return;
+
+        Collider targetCollider = targetComponent.GetComponentInChildren<Collider>();
+        if (targetCollider == null)
+        {
+            Debug.Log($"[GenericAttacker] cíl {targetComponent.name} nemá collider pro částice");
+            return;
+        }
+
+        trigger.AddCollider(targetCollider);
+    }
+
     public override void OnNetworkDespawn()
     {
         netTarget.OnValueChanged -= OnNetTargetChanged;
@@ -167,6 +222,7 @@ public class GenericAttacker : NetworkBehaviour
         lockedTarget = null;
         commandedTarget = null;
         callbacks?.OnAttackTargetChanged(animator, null);
+        UpdateShotParticleTrigger();
 
         if (shotParticle != null)
         {
@@ -602,6 +658,9 @@ public class GenericAttacker : NetworkBehaviour
         // Poškození se vždy počítá na serveru.
         if (!IsServer)
             lockedTarget = GetTargetFromReference(netTarget.Value);
+
+        // Částice se mají zničit o nový cíl (nebo o žádný, když cíl zmizel)
+        UpdateShotParticleTrigger();
 
         if (callbacks == null)
             return;
