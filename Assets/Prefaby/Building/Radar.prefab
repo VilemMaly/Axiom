@@ -151,7 +151,7 @@ MonoBehaviour:
   AttackSpeed: 0
   AttackCooldown: 0
   SightRange: 70
-  SelectionScale: 5
+  SelectionScale: 2
   CanAttackAir: 0
   IsPowerSource: 0
   IsEnergyConsumer: 1

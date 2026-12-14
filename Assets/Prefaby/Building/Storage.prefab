@@ -209,6 +209,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Storage
   ShowTopMostFoldoutHeaderGroup: 1
+  NoEnergy:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
   MaxHealth: 350
   RequiredCorium: 250
   MaxBuildingAmount: 5
@@ -222,7 +227,7 @@ MonoBehaviour:
   AttackSpeed: 0
   AttackCooldown: 0
   SightRange: 14
-  SelectionScale: 5
+  SelectionScale: 2
   CanAttackAir: 0
   IsPowerSource: 0
   IsEnergyConsumer: 0

@@ -101,7 +101,7 @@ NavMeshAgent:
   m_Enabled: 0
   m_AgentTypeID: 0
   m_Radius: 1.54
-  m_Speed: 3.3
+  m_Speed: 6
   m_Acceleration: 8
   avoidancePriority: 50
   m_AngularSpeed: 120
@@ -147,6 +147,8 @@ MonoBehaviour:
     m_Bits: 8
   groupSpriteIndex: 0
   formationSpacing: 1.5
+  avoidOtherUnits: 1
+  avoidanceRadiusScale: 0.5
   positionSyncInterval: 0.21
   positionSyncTolerance: 1
   buildingLayerMask:

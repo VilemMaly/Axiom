@@ -100,6 +100,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Wall
   ShowTopMostFoldoutHeaderGroup: 1
+  NoEnergy:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
   MaxHealth: 800
   RequiredCorium: 50
   MaxBuildingAmount: 100
@@ -113,7 +118,7 @@ MonoBehaviour:
   AttackSpeed: 0
   AttackCooldown: 0
   SightRange: 0
-  SelectionScale: 5
+  SelectionScale: 2
   CanAttackAir: 0
   IsPowerSource: 0
   IsEnergyConsumer: 0

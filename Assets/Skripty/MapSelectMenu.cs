@@ -92,6 +92,20 @@ public class MapSelectMenu : MonoBehaviour
         CloseMaps();
     }
 
+    /// <summary>
+    /// Tlačítko "Odejít" v hlavním menu – zavře hru.
+    /// </summary>
+    public void QuitGame()
+    {
+        Debug.Log("[MapSelectMenu] Ukončuji hru");
+#if UNITY_EDITOR
+        // V editoru Application.Quit nic nedělá, proto zastavíme Play mode
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
+    }
+
     private void SelectMapWithoutSlide(MapButton map)
     {
         if (selectedMap != null) selectedMap.SetSelected(false);
