@@ -23,10 +23,15 @@ public class PauseMenu : NetworkBehaviour
     [Header("Zvuk")]
     [Tooltip("Slider hlasitosti hudby (0–1). Na nule se hudba vypne.")]
     [SerializeField] private Slider musicSlider;
+    [Tooltip("Slider hlasitosti jednotek, budov a tlačítek (rozsah 0–100 si nastaví skript sám).")]
+    [SerializeField] private Slider soundSlider;
 
     [Header("Tlačítka")]
     [Tooltip("Tlačítko Vzdát se.")]
     [SerializeField] private Button surrenderButton;
+
+    // Klíč, pod kterým se ukládá hlasitost jednotek, budov a tlačítek v procentech
+    public const string SoundVolumeKey = "SoundVolume";
 
     private CameraController cameraController;
     private Music music;
@@ -51,6 +56,12 @@ public class PauseMenu : NetworkBehaviour
             rotationSlider.onValueChanged.AddListener(OnRotationChanged);
         if (musicSlider != null)
             musicSlider.onValueChanged.AddListener(OnMusicVolumeChanged);
+        if (soundSlider != null)
+        {
+            soundSlider.minValue = 0f;
+            soundSlider.maxValue = 100f;
+            soundSlider.onValueChanged.AddListener(OnSoundVolumeChanged);
+        }
         if (surrenderButton != null)
             surrenderButton.onClick.AddListener(OnSurrenderClicked);
     }
@@ -75,6 +86,9 @@ public class PauseMenu : NetworkBehaviour
 
         if (music != null && musicSlider != null)
             musicSlider.SetValueWithoutNotify(music.GetVolume());
+
+        if (soundSlider != null)
+            soundSlider.SetValueWithoutNotify(PlayerPrefs.GetFloat(SoundVolumeKey, 100f));
 
         menuPanel.SetActive(true);
         IsOpen = true;
@@ -112,6 +126,33 @@ public class PauseMenu : NetworkBehaviour
     {
         if (music != null)
             music.SetVolume(value);
+    }
+
+    /// <summary>
+    /// Uloží hlasitost a nastaví ji všem jednotkám a budovám (i cizím) a tlačítkům na tomto počítači.
+    /// </summary>
+    private void OnSoundVolumeChanged(float value)
+    {
+        // Uložit, ať si ji načtou i jednotky a budovy, které vzniknou později
+        PlayerPrefs.SetFloat(SoundVolumeKey, value);
+
+        foreach (Troop troop in Troop.AllTroops)
+        {
+            troop.SetSoundVolume(value);
+        }
+
+        foreach (Building building in Building.AllBuildings)
+        {
+            building.SetSoundVolume(value);
+        }
+
+        // Celé UI je pod objektem hráče, takže tlačítka najdeme mezi jeho potomky.
+        // true = i tlačítka ve vypnutých panelech
+        ISoundVolume[] buttonSounds = GetComponentsInChildren<ISoundVolume>(true);
+        foreach (ISoundVolume buttonSound in buttonSounds)
+        {
+            buttonSound.SetSoundVolume(value);
+        }
     }
 
     private void OnSurrenderClicked()

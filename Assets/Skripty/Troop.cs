@@ -38,7 +38,7 @@ public enum TroopScanType { Building, Troop, TroopGroup, Coria, Scrap }
 [RequireComponent(typeof(NavMeshAgent))]
 [RequireComponent(typeof(StatusBar))]
 [RequireComponent(typeof(TroopMaterial))]
-public abstract class Troop : NetworkBehaviour, IDamageable
+public abstract class Troop : NetworkBehaviour, IDamageable, ISoundVolume
 {
     public enum State
     {
@@ -86,12 +86,21 @@ public abstract class Troop : NetworkBehaviour, IDamageable
     private float navMeshSampleRadius = 10f;
     [SerializeField] private float formationSpacing = 1.5f;
 
-    [Header("Vyhýbání jiným jednotkám")]
-    [Tooltip("Jednotky se mezi sebou obcházejí (NavMesh avoidance).")]
-    [SerializeField] private bool avoidOtherUnits = true;
-    [Tooltip("Kolikrát se zmenší kulatý hitbox pro vyhýbání (1 = jak je v NavMeshAgentovi, 0.5 = poloviční). " +
-             "Menší kruh = jednotky se k sobě víc přiblíží a míň se zasekávají.")]
-    [SerializeField, Range(0.1f, 1f)] private float avoidanceRadiusScale = 0.5f;
+    [Header("Zaseknutí o jiné jednotky")]
+    [Tooltip("Po kolika sekundách stání na místě se jednotce vypne vyhýbání.")]
+    [SerializeField] private float stuckTime = 4f;
+    [Tooltip("Na kolik sekund se vyhýbání vypne.")]
+    [SerializeField] private float avoidanceOffTime = 2f;
+    [Tooltip("O kolik se jednotka musí posunout, aby se nepočítala jako zaseknutá.")]
+    [SerializeField] private float stuckMoveDistance = 1f;
+
+    // Vyhýbání nastavené v editoru, ať víme, na co ho vrátit
+    private ObstacleAvoidanceType editorAvoidance;
+    private bool avoidanceOff;
+    private float avoidanceOnTime;
+    // Odkud a od kdy měříme, jestli se jednotka hýbe
+    private Vector3 stuckCheckPosition;
+    private float stuckCheckStart;
 
     // Kdy znovu zkusit postavit agenta na NavMesh, když se to po spawnu nepovedlo
     private float nextAgentPlaceTry;
@@ -277,6 +286,48 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         Debug.Log("onselectresource");
     }
 
+    // Všechny zdroje zvuku jednotky (chůze, střelba, výbuch...)
+    private AudioSource[] soundSources;
+    // Hlasitosti nastavené v prefabu – procenta se počítají z nich
+    private float[] defaultVolumes;
+    private float soundVolumePercent = 100f;
+
+    private void Awake()
+    {
+        // Najít hned na začátku, protože některé efekty se později od objektu odpojí
+        soundSources = GetComponentsInChildren<AudioSource>(true);
+        defaultVolumes = new float[soundSources.Length];
+
+        for (int i = 0; i < soundSources.Length; i++)
+        {
+            defaultVolumes[i] = soundSources[i].volume;
+        }
+    }
+
+    /// <summary>
+    /// Nastaví hlasitost všech zvuků jednotky v procentech (0–100).
+    /// 100 % = hlasitost nastavená v prefabu. Platí jen na tomto počítači.
+    /// </summary>
+    public void SetSoundVolume(float percent)
+    {
+        soundVolumePercent = Mathf.Clamp(percent, 0f, 100f);
+
+        for (int i = 0; i < soundSources.Length; i++)
+        {
+            // Odpojený efekt už mohl být zničený
+            if (soundSources[i] == null) continue;
+            soundSources[i].volume = defaultVolumes[i] * soundVolumePercent / 100f;
+        }
+    }
+
+    /// <summary>
+    /// Vrátí nastavenou hlasitost v procentech (0–100).
+    /// </summary>
+    public float GetSoundVolume()
+    {
+        return soundVolumePercent;
+    }
+
     public override void OnNetworkSpawn()
     {
         // Na klientovi se slot musí převzít ze serveru, jinak by byl vždy 0
@@ -286,6 +337,9 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         if (IsServer && TeamId.Value == ulong.MaxValue) TeamId.Value = OwnerClientId;
 
         AllTroops.Add(this);
+
+        // Hlasitost, kterou si hráč nastavil v menu pauzy
+        SetSoundVolume(PlayerPrefs.GetFloat(PauseMenu.SoundVolumeKey, 100f));
 
         currentVisibility.gameObject.transform.localScale =
             new Vector3(SightRange/2, SightRange/2, SightRange/2);
@@ -333,9 +387,6 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         statusBar.SetValue(Health.Value, MaxHealth);
         Health.OnValueChanged += OnHealthChanged;
 
-        // Musí být před OnSpawned – Cargo si tam vyhýbání zase vypne
-        SetupAvoidance();
-
         OnSpawned();
 
         troopMaterial = GetComponent<TroopMaterial>();
@@ -346,6 +397,8 @@ public abstract class Troop : NetworkBehaviour, IDamageable
             SetVisibilityLocally(isVisible.Value);
 
         Agent = GetComponent<NavMeshAgent>();
+        editorAvoidance = Agent.obstacleAvoidanceType;
+        ResetStuckCheck();
         PlaceAgentOnNavMesh();
         // isStopped jde nastavit jen agentovi na NavMeshi. Klient, který se připojí,
         // dostane už existující (např. AI) jednotky dřív, než je agent na NavMeshi –
@@ -384,9 +437,6 @@ public abstract class Troop : NetworkBehaviour, IDamageable
                 $"[Troop-DIAG] {name} NENÍ na NavMeshi hned po spawnu!");
         }
 
-        if (IsServer)
-            Agent.avoidancePriority = Random.Range(30, 70);
-
         if (IsOwner)
             nextPositionSync = Time.time;
 
@@ -401,26 +451,6 @@ public abstract class Troop : NetworkBehaviour, IDamageable
                 $"[Troop-DIAG] {name} NENÍ na NavMeshi hned po spawnu! " +
                 $"Pozice {transform.position} pravděpodobně neodpovídá NavMeshi na tomto klientovi.");
         }
-    }
-
-    /// <summary>
-    /// Zapne nebo vypne vyhýbání jiným jednotkám a zmenší kruh, se kterým se vyhýbají.
-    /// Nastavuje se na serveru i u klienta, ať pohyb všude sedí.
-    /// </summary>
-    private void SetupAvoidance()
-    {
-        NavMeshAgent navAgent = GetComponent<NavMeshAgent>();
-        if (navAgent == null) return;
-
-        if (!avoidOtherUnits)
-        {
-            navAgent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
-            return;
-        }
-
-        navAgent.obstacleAvoidanceType = ObstacleAvoidanceType.HighQualityObstacleAvoidance;
-        // Poloměr agenta slouží jen k vyhýbání, cesty po NavMeshi se tím nemění
-        navAgent.radius = navAgent.radius * avoidanceRadiusScale;
     }
 
     public override void OnNetworkDespawn()
@@ -798,6 +828,18 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         // Efekt zásahu na všech počítačích (i na hostovi)
         PlayHitEffectClientRpc(damageType);
 
+        TakeDamageWithoutEffect(damage);
+    }
+
+    /// <summary>
+    /// Server: ubere HP, ale efekt zásahu nespustí.
+    /// Používá střelba, kde si efekt spustí každý počítač sám, až mu doletí střela (GenericAttacker).
+    /// </summary>
+    public void TakeDamageWithoutEffect(int damage)
+    {
+        if (!IsServer || !IsOperational || damage <= 0 || Health.Value <= 0)
+            return;
+
         // Upozorní hráče, že jeho skupina dostává zásahy (má vlastní cooldown)
         if (Group != null) Group.NotifyUnderAttack();
 
@@ -809,6 +851,12 @@ public abstract class Troop : NetworkBehaviour, IDamageable
 
     [ClientRpc]
     private void PlayHitEffectClientRpc(DamageType damageType)
+    {
+        PlayHitEffect(damageType);
+    }
+
+    /// <summary>Přehraje částice a zvuk zásahu jen na tomto počítači.</summary>
+    public void PlayHitEffect(DamageType damageType)
     {
         if (damageHitRelay == null) return;
         // Cizí jednotku schovanou v mlze války nevidíme, takže ani její zásah
@@ -960,6 +1008,9 @@ public abstract class Troop : NetworkBehaviour, IDamageable
             SendPositionSync();
         }
 
+        if (IsServer)
+            CheckStuck();
+
         // Klient-side detekce pohybu
         UpdateMovementState();
 
@@ -983,6 +1034,69 @@ public abstract class Troop : NetworkBehaviour, IDamageable
             UpdateTroop();
             frameCountSinceUpdate = 0;
         }
+    }
+
+    /// <summary>
+    /// Jen server: když má jednotka jít, ale stojí na místě, na chvíli jí vypne vyhýbání,
+    /// aby projela skrz jednotky, o které se zasekla.
+    /// </summary>
+    private void CheckStuck()
+    {
+        if (avoidanceOff)
+        {
+            if (Time.time < avoidanceOnTime) return;
+
+            SetAvoidanceOffClientRpc(false);
+            avoidanceOff = false;
+            ResetStuckCheck();
+            return;
+        }
+
+        // Jednotka, která má stát, nebo se od minula posunula, zaseknutá není
+        float movedDistance = Vector3.Distance(transform.position, stuckCheckPosition);
+        if (!ShouldBeMoving() || movedDistance > stuckMoveDistance)
+        {
+            ResetStuckCheck();
+            return;
+        }
+
+        if (Time.time - stuckCheckStart < stuckTime) return;
+
+        avoidanceOff = true;
+        avoidanceOnTime = Time.time + avoidanceOffTime;
+        SetAvoidanceOffClientRpc(true);
+    }
+
+    /// <summary>
+    /// Má agent cíl, ke kterému ještě nedošel, a nestojí kvůli boji?
+    /// </summary>
+    private bool ShouldBeMoving()
+    {
+        if (!IsAgentReady()) return false;
+        if (Agent.isStopped || !Agent.hasPath) return false;
+
+        return Agent.remainingDistance > Agent.stoppingDistance;
+    }
+
+    private void ResetStuckCheck()
+    {
+        stuckCheckPosition = transform.position;
+        stuckCheckStart = Time.time;
+    }
+
+    /// <summary>
+    /// Vypne nebo vrátí vyhýbání. Běží i u klientů, protože si pohyb počítají sami.
+    /// </summary>
+    [ClientRpc]
+    private void SetAvoidanceOffClientRpc(bool off)
+    {
+        // RPC může dorazit dřív, než se jednotka u klienta připraví
+        if (Agent == null) return;
+
+        if (off)
+            Agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
+        else
+            Agent.obstacleAvoidanceType = editorAvoidance;
     }
 
     /// <summary>
@@ -1013,7 +1127,9 @@ public abstract class Troop : NetworkBehaviour, IDamageable
         {
             if (!agentPlaceWarningLogged)
             {
-                Debug.LogError($"[Troop] {name} nenašel NavMesh u pozice {transform.position}, agent zůstává vypnutý");
+                // Jen varování: klient může jednotku dostat dřív, než se mu načte mapa.
+                // Update to zkusí znovu. LogError by kvůli tomu pozastavil editor (Error Pause).
+                Debug.LogWarning($"[Troop] {name} nenašel NavMesh u pozice {transform.position}, agent zůstává vypnutý");
                 agentPlaceWarningLogged = true;
             }
             return false;

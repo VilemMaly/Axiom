@@ -6,7 +6,8 @@ using UnityEngine;
 public enum GameEndReason
 {
     CoreDestroyed,
-    Surrender
+    Surrender,
+    AllAiDefeated
 }
 
 /// <summary>

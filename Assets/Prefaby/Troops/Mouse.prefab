@@ -953,15 +953,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1472878057224880935, guid: 4e9efc31ef12d61479a5cd57c871f0f3, type: 3}
       propertyPath: m_LocalPosition.x
-      value: -0.14733
+      value: 0.11
       objectReference: {fileID: 0}
     - target: {fileID: 1472878057224880935, guid: 4e9efc31ef12d61479a5cd57c871f0f3, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0.59655
+      value: 0.5
       objectReference: {fileID: 0}
     - target: {fileID: 1472878057224880935, guid: 4e9efc31ef12d61479a5cd57c871f0f3, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 1.69037
+      value: 1.63
       objectReference: {fileID: 0}
     - target: {fileID: 1472878057224880935, guid: 4e9efc31ef12d61479a5cd57c871f0f3, type: 3}
       propertyPath: m_LocalRotation.w
@@ -1003,6 +1003,10 @@ PrefabInstance:
       propertyPath: audioSource
       value: 
       objectReference: {fileID: 7856256650096042662}
+    - target: {fileID: 6407794689168628664, guid: 4e9efc31ef12d61479a5cd57c871f0f3, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

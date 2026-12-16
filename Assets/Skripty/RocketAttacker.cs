@@ -33,6 +33,7 @@ public class RocketAttacker : GenericAttacker
         boom.setExplosionPosition(targetComponent.transform);
         boom.Explode(gameObject, rocketTroop.TeamId.Value);
 
-        PlayAttackEffect(target, fireSpeed);
+        // Efekt zásahu už spustil výbuch (Boom), proto false
+        PlayAttackEffect(target, fireSpeed, false);
     }
 }

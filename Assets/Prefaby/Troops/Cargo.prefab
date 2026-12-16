@@ -298,6 +298,8 @@ MonoBehaviour:
     m_Bits: 8
   groupSpriteIndex: 0
   formationSpacing: 1.5
+  avoidOtherUnits: 1
+  avoidanceRadiusScale: 0.5
   positionSyncInterval: 0.4
   positionSyncTolerance: 2
   buildingLayerMask:
@@ -404,6 +406,7 @@ MonoBehaviour:
   hideWhenFull: 0
   fullColor: {r: 0, g: 1, b: 0, a: 1}
   emptyColor: {r: 1, g: 0, b: 0, a: 1}
+  noEnergyIcon: {fileID: 0}
 --- !u!114 &1835959705864612313
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -10557,11 +10560,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1472878057224880935, guid: 4e9efc31ef12d61479a5cd57c871f0f3, type: 3}
       propertyPath: m_LocalPosition.y
-      value: 1.21793
+      value: 0.95
       objectReference: {fileID: 0}
     - target: {fileID: 1472878057224880935, guid: 4e9efc31ef12d61479a5cd57c871f0f3, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -0.43539
+      value: 1.18
       objectReference: {fileID: 0}
     - target: {fileID: 1472878057224880935, guid: 4e9efc31ef12d61479a5cd57c871f0f3, type: 3}
       propertyPath: m_LocalRotation.w

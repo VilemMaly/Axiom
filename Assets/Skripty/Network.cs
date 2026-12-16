@@ -30,6 +30,10 @@ public class Network : NetworkBehaviour
 
     [SerializeField] private Toggle localhostToggle;
 
+    [Header("Hra pro jednoho hráče")]
+    [Tooltip("Přepínač v menu. Zapnuto = tlačítko Host spustí mapu hned a na nikoho nečeká.")]
+    [SerializeField] private Toggle singlePlayerToggle;
+
     [Header("Mapa")]
     [Tooltip("Výběr mapy v menu – odsud se bere, kterou scénu načíst.")]
     [SerializeField] private MapSelectMenu mapSelectMenu;
@@ -111,8 +115,8 @@ public class Network : NetworkBehaviour
             return;
         }
 
-        // Testovací mapa je jen pro jednoho hráče – spustí se hned, bez Relay a bez čekání
-        if (mapSelectMenu != null && mapSelectMenu.SelectedIsSinglePlayer)
+        // Hra pro jednoho hráče se spustí hned, bez Relay a bez čekání
+        if (IsSinglePlayerSelected())
         {
             StartSinglePlayer();
             return;
@@ -129,8 +133,18 @@ public class Network : NetworkBehaviour
     }
 
     // =========================================================
-    // SINGLE PLAYER (testovací scéna)
+    // SINGLE PLAYER
     // =========================================================
+
+    /// <summary>
+    /// Chce hráč hrát sám? Buď zapnul přepínač v menu, nebo vybral mapu jen pro jednoho (testovací bitva).
+    /// </summary>
+    private bool IsSinglePlayerSelected()
+    {
+        if (singlePlayerToggle != null && singlePlayerToggle.isOn) return true;
+        if (mapSelectMenu != null && mapSelectMenu.SelectedIsSinglePlayer) return true;
+        return false;
+    }
 
     private void StartSinglePlayer()
     {
@@ -144,7 +158,7 @@ public class Network : NetworkBehaviour
             return;
         }
 
-        string sceneName = mapSelectMenu.SelectedSceneName;
+        string sceneName = GetSelectedSceneName();
         Debug.Log($"[Network] Spouštím mapu pro jednoho hráče: {sceneName}");
         NetworkManager.Singleton.SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
     }

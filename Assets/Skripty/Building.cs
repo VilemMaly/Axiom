@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.AI;
 
 [RequireComponent(typeof(BuildingMaterial))]
-public abstract class Building : NetworkBehaviour, IDamageable
+public abstract class Building : NetworkBehaviour, IDamageable, ISoundVolume
 {
     /// <summary>Raised on the server when this building enters or leaves an energy shortage.</summary>
     public event Action<Building, bool> EnergyShortageChanged;
@@ -205,9 +205,54 @@ public abstract class Building : NetworkBehaviour, IDamageable
 
     }
 
+    // Všechny zdroje zvuku budovy (střelba, výbuch, výroba...)
+    private AudioSource[] soundSources;
+    // Hlasitosti nastavené v prefabu – procenta se počítají z nich
+    private float[] defaultVolumes;
+    private float soundVolumePercent = 100f;
+
+    private void Awake()
+    {
+        // Najít hned na začátku, protože některé efekty se později od objektu odpojí
+        soundSources = GetComponentsInChildren<AudioSource>(true);
+        defaultVolumes = new float[soundSources.Length];
+
+        for (int i = 0; i < soundSources.Length; i++)
+        {
+            defaultVolumes[i] = soundSources[i].volume;
+        }
+    }
+
+    /// <summary>
+    /// Nastaví hlasitost všech zvuků budovy v procentech (0–100).
+    /// 100 % = hlasitost nastavená v prefabu. Platí jen na tomto počítači.
+    /// </summary>
+    public void SetSoundVolume(float percent)
+    {
+        soundVolumePercent = Mathf.Clamp(percent, 0f, 100f);
+
+        for (int i = 0; i < soundSources.Length; i++)
+        {
+            // Odpojený efekt už mohl být zničený
+            if (soundSources[i] == null) continue;
+            soundSources[i].volume = defaultVolumes[i] * soundVolumePercent / 100f;
+        }
+    }
+
+    /// <summary>
+    /// Vrátí nastavenou hlasitost v procentech (0–100).
+    /// </summary>
+    public float GetSoundVolume()
+    {
+        return soundVolumePercent;
+    }
+
     public override void OnNetworkSpawn()
     {
         AllBuildings.Add(this);
+
+        // Hlasitost, kterou si hráč nastavil v menu pauzy
+        SetSoundVolume(PlayerPrefs.GetFloat(PauseMenu.SoundVolumeKey, 100f));
 
         visibilityMap.gameObject.transform.localScale =
             new Vector3(SightRange/2, SightRange/2, SightRange/2);

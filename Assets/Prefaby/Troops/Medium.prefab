@@ -102,7 +102,7 @@ NavMeshAgent:
   m_GameObject: {fileID: 1740923664320254884}
   m_Enabled: 0
   m_AgentTypeID: 0
-  m_Radius: 0.46
+  m_Radius: 2.52
   m_Speed: 2.5
   m_Acceleration: 8
   avoidancePriority: 50
@@ -283,6 +283,7 @@ MonoBehaviour:
   hideWhenFull: 0
   fullColor: {r: 0, g: 1, b: 0, a: 1}
   emptyColor: {r: 1, g: 0, b: 0, a: 1}
+  noEnergyIcon: {fileID: 0}
 --- !u!114 &1835959705864612313
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -335,6 +336,9 @@ MonoBehaviour:
     m_Bits: 8
   groupSpriteIndex: 0
   formationSpacing: 1.5
+  stuckTime: 4
+  avoidanceOffTime: 2
+  stuckMoveDistance: 1
   positionSyncInterval: 1
   positionSyncTolerance: 2
   buildingLayerMask:

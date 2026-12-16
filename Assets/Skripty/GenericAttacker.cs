@@ -68,6 +68,14 @@ public class GenericAttacker : NetworkBehaviour
     private IGenericAttackerCallbacks callbacks;
     private IDamageable lockedTarget;
     private Transform particleOriginalParent;
+    // Letící střely uvnitř shotParticle (objekt Projectile). Samotný shotParticle je jen záblesk u hlavně.
+    private readonly List<ParticleSystem> projectileParticles = new List<ParticleSystem>();
+
+    // Efekt zásahu se pustí, až na tomto počítači skončí střela. Jen vizuál, HP ubírá server.
+    private const string MainProjectileName = "Projectile";
+    private ParticleSystem mainProjectile;
+    private Troop waitingHitTarget;
+    private float projectileCheckTime;
     private float nextScanTime;
     private float nextFireTime;
     private bool useAlternateFirePoint;
@@ -144,6 +152,7 @@ public class GenericAttacker : NetworkBehaviour
             ParticleSystem.MainModule particleMain = shotParticle.main;
             particleMain.simulationSpace = ParticleSystemSimulationSpace.World;
 
+            FindProjectileParticles();
             SetupShotParticleCollision();
         }
         if(alternateFirePoints)
@@ -162,60 +171,133 @@ public class GenericAttacker : NetworkBehaviour
     }
 
     /// <summary>
-    /// Částice výstřelu se zničí o zem a budovy, jednotkami proletí.
-    /// Vlastní cíl (i jednotku) zasáhnou přes modul Triggers – viz UpdateShotParticleTrigger.
+    /// Najde v efektu výstřelu letící střely. Poznají se podle toho,
+    /// že mají v prefabu zapnutý modul Collision (záblesky u hlavně ho zapnutý nemají).
     /// </summary>
-    private void SetupShotParticleCollision()
+    private void FindProjectileParticles()
     {
-        ParticleSystem.CollisionModule collision = shotParticle.collision;
-        collision.enabled = true;
-        collision.type = ParticleSystemCollisionType.World;
-        collision.collidesWith = LayerMask.GetMask("Ground", "Building");
-        // 1 = částice při nárazu ztratí celý život, tedy zmizí
-        collision.lifetimeLoss = 1f;
+        projectileParticles.Clear();
+        mainProjectile = null;
 
-        ParticleSystem.TriggerModule trigger = shotParticle.trigger;
-        trigger.enabled = true;
-        trigger.enter = ParticleSystemOverlapAction.Kill;
-        trigger.inside = ParticleSystemOverlapAction.Kill;
-        trigger.exit = ParticleSystemOverlapAction.Ignore;
-        trigger.outside = ParticleSystemOverlapAction.Ignore;
+        ParticleSystem[] allParticles = shotParticle.GetComponentsInChildren<ParticleSystem>(true);
+        foreach (ParticleSystem particle in allParticles)
+        {
+            if (!particle.collision.enabled)
+                continue;
+
+            projectileParticles.Add(particle);
+            // Některé zbraně mají kolize i na vlně u hlavně, proto se střela hledá podle názvu
+            if (particle.name == MainProjectileName)
+                mainProjectile = particle;
+        }
+
+        if (projectileParticles.Count == 0)
+            Debug.Log($"[GenericAttacker] {name} nemá v efektu výstřelu žádnou střelu se zapnutým modulem Collision");
     }
 
     /// <summary>
-    /// Do modulu Triggers dá jen collider aktuálního cíle, aby se o něj částice zničily.
+    /// Střela se zničí o zem a budovy, jednotkami proletí.
+    /// Vlastní cíl (i jednotku) zasáhne přes modul Triggers – viz UpdateShotParticleTrigger.
+    /// </summary>
+    private void SetupShotParticleCollision()
+    {
+        foreach (ParticleSystem projectile in projectileParticles)
+        {
+            ParticleSystem.CollisionModule collision = projectile.collision;
+            collision.type = ParticleSystemCollisionType.World;
+            collision.collidesWith = LayerMask.GetMask("Ground", "Building");
+            // 1 = částice při nárazu ztratí celý život, tedy zmizí
+            collision.lifetimeLoss = 1f;
+
+            // Střela musí letět, i když na ni hráč nekouká, jinak by se nepoznal její konec
+            ParticleSystem.MainModule main = projectile.main;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+
+            // Vypustit střelu jen jednou, hned na začátku výstřelu. V prefabu se vypouští
+            // celou dobu, takže po zničení střely o cíl hned vyletěla z hlavně další.
+            ParticleSystem.EmissionModule emission = projectile.emission;
+            emission.rateOverTime = 0f;
+            ParticleSystem.Burst burst = new ParticleSystem.Burst(0f, main.maxParticles);
+            emission.SetBursts(new ParticleSystem.Burst[] { burst });
+
+            ParticleSystem.TriggerModule trigger = projectile.trigger;
+            trigger.enabled = true;
+            trigger.enter = ParticleSystemOverlapAction.Kill;
+            trigger.inside = ParticleSystemOverlapAction.Kill;
+            trigger.exit = ParticleSystemOverlapAction.Ignore;
+            trigger.outside = ParticleSystemOverlapAction.Ignore;
+        }
+    }
+
+    /// <summary>
+    /// Do modulu Triggers dá jen collider aktuálního cíle, aby se o něj střela zničila.
     /// Volá se při každé změně cíle (i když cíl zemře nebo zmizí – pak je cíl null).
     /// </summary>
     private void UpdateShotParticleTrigger()
     {
-        if (shotParticle == null)
+        if (projectileParticles.Count == 0)
             return;
 
-        ParticleSystem.TriggerModule trigger = shotParticle.trigger;
-
-        // Smazat všechny staré collidery. Mazat odzadu, ať se neposouvají indexy.
-        // Takhle zmizí i collider cíle, který už byl zničený.
-        for (int i = trigger.colliderCount - 1; i >= 0; i--)
-        {
-            trigger.RemoveCollider(i);
-        }
-
+        Collider targetCollider = null;
         Component targetComponent = lockedTarget as Component;
-        if (targetComponent == null)
-            return;
-
-        Collider targetCollider = targetComponent.GetComponentInChildren<Collider>();
-        if (targetCollider == null)
+        if (targetComponent != null)
         {
-            Debug.Log($"[GenericAttacker] cíl {targetComponent.name} nemá collider pro částice");
-            return;
+            targetCollider = targetComponent.GetComponentInChildren<Collider>();
+            if (targetCollider == null)
+                Debug.Log($"[GenericAttacker] cíl {targetComponent.name} nemá collider pro částice");
         }
 
-        trigger.AddCollider(targetCollider);
+        foreach (ParticleSystem projectile in projectileParticles)
+        {
+            // Střela je odpojená od jednotky, při vypínání scény už může být zničená
+            if (projectile == null)
+                continue;
+
+            ParticleSystem.TriggerModule trigger = projectile.trigger;
+
+            // Smazat všechny staré collidery. Mazat odzadu, ať se neposouvají indexy.
+            // Takhle zmizí i collider cíle, který už byl zničený.
+            for (int i = trigger.colliderCount - 1; i >= 0; i--)
+            {
+                trigger.RemoveCollider(i);
+            }
+
+            if (targetCollider != null)
+                trigger.AddCollider(targetCollider);
+        }
+    }
+
+    /// <summary>
+    /// Běží na každém počítači: když střela skončila (narazila nebo jí došel čas), pustí efekt zásahu.
+    /// </summary>
+    private void CheckProjectileEnd()
+    {
+        if (waitingHitTarget == null || mainProjectile == null)
+            return;
+
+        // Těsně po výstřelu ještě částice neexistuje, vypadalo by to jako konec střely
+        if (Time.time < projectileCheckTime)
+            return;
+
+        if (mainProjectile.particleCount == 0)
+            PlayWaitingHitEffect();
+    }
+
+    /// <summary>
+    /// Pustí částice a zvuk zásahu na jednotce, na kterou střela letěla.
+    /// </summary>
+    private void PlayWaitingHitEffect()
+    {
+        // Cíl mohl mezitím zemřít a zmizet
+        if (waitingHitTarget != null)
+            waitingHitTarget.PlayHitEffect(damageType);
+
+        waitingHitTarget = null;
     }
 
     public override void OnNetworkDespawn()
     {
+        waitingHitTarget = null;
         netTarget.OnValueChanged -= OnNetTargetChanged;
         netFiring.OnValueChanged -= OnNetFiringChanged;
 
@@ -236,6 +318,8 @@ public class GenericAttacker : NetworkBehaviour
     {
         if (!IsSpawned)
             return;
+
+        CheckProjectileEnd();
 
         // Viditelnost (mlhu války) zná jen klient, proto ji vlastník jednotky hlásí serveru
         // AI jednotky mlhu neřeší (host by hlásil, co vidí on, ne AI)
@@ -833,16 +917,19 @@ public class GenericAttacker : NetworkBehaviour
         }
 
         if (target is Troop troopTarget)
-            troopTarget.TakeDamage(GetDamage(), damageType);
+            troopTarget.TakeDamageWithoutEffect(GetDamage());
         else
             target.TakeDamage(GetDamage());
 
-        PlayAttackEffect(target, fireSpeed);
+        PlayAttackEffect(target, fireSpeed, true);
     }
 
-    protected void PlayAttackEffect(IDamageable target, float fireSpeed)
+    /// <summary>
+    /// Server: pustí výstřel na všech počítačích.
+    /// playHitEffect = po dopadu střely ukázat na cíli efekt zásahu.
+    /// </summary>
+    protected void PlayAttackEffect(IDamageable target, float fireSpeed, bool playHitEffect)
     {
-
         Transform selectedFirePoint = GetNextFirePoint();
         Vector3 origin = selectedFirePoint != null ? selectedFirePoint.position : transform.position;
 
@@ -860,7 +947,13 @@ public class GenericAttacker : NetworkBehaviour
             hasTargetPosition = true;
             targetPosition = targetComponent.transform.position;
         }
-        PlayShotClientRpc(origin, hasTargetPosition, targetPosition, fireSpeed, firePointIndex);
+
+        // Prázdná reference = žádný efekt zásahu
+        NetworkObjectReference hitTarget = default;
+        if (playHitEffect)
+            hitTarget = GetTargetReference(target);
+
+        PlayShotClientRpc(origin, hasTargetPosition, targetPosition, fireSpeed, firePointIndex, hitTarget);
     }
 
     private Transform GetNextFirePoint()
@@ -874,13 +967,24 @@ public class GenericAttacker : NetworkBehaviour
     }
 
     [ClientRpc]
-    private void PlayShotClientRpc(Vector3 origin, bool hasTargetPosition, Vector3 targetPosition, float fireSpeed, int firePointIndex)
+    private void PlayShotClientRpc(Vector3 origin, bool hasTargetPosition, Vector3 targetPosition, float fireSpeed, int firePointIndex, NetworkObjectReference hitTarget)
     {
+        // Předchozí střela ještě letí a nový výstřel ji smaže – její zásah ukázat hned
+        PlayWaitingHitEffect();
+
         SetFireAnimatorSpeed(fireSpeed);
 
         // Animace, částice i zvuk se pustí ve stejné chvíli, kdy server ubral HP
         RestartFireAnimation(firePointIndex);
         PlayShotEffect(origin, hasTargetPosition, targetPosition);
+
+        // Budovy efekt zásahu nemají, u nich vyjde null
+        waitingHitTarget = GetTargetFromReference(hitTarget) as Troop;
+        projectileCheckTime = Time.time + 0.05f;
+
+        // Zbraň bez střely nemá na co čekat
+        if (mainProjectile == null)
+            PlayWaitingHitEffect();
     }
 
     /// <summary>

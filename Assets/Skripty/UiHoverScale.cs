@@ -6,7 +6,7 @@ using UnityEngine.EventSystems;
 /// Volitelně přehraje zvuk při najetí a při kliknutí.
 /// Stačí přidat na tlačítko nebo slot, nic dalšího není potřeba nastavovat.
 /// </summary>
-public class UiHoverScale : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler
+public class UiHoverScale : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerDownHandler, IPointerUpHandler, ISoundVolume
 {
     [Header("Velikost")]
     [Tooltip("Zvětšení při najetí myší (1 = beze změny).")]
@@ -24,10 +24,31 @@ public class UiHoverScale : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     private Vector3 normalScale;
     private bool hovered;
     private bool pressed;
+    // Hlasitost z menu pauzy v procentech
+    private float soundVolumePercent = 100f;
 
     private void Awake()
     {
         normalScale = transform.localScale;
+
+        // Hlasitost, kterou si hráč nastavil v menu pauzy
+        SetSoundVolume(PlayerPrefs.GetFloat(PauseMenu.SoundVolumeKey, 100f));
+    }
+
+    /// <summary>
+    /// Nastaví hlasitost zvuku tlačítka v procentech (0–100).
+    /// </summary>
+    public void SetSoundVolume(float percent)
+    {
+        soundVolumePercent = Mathf.Clamp(percent, 0f, 100f);
+    }
+
+    /// <summary>
+    /// Vrátí nastavenou hlasitost v procentech (0–100).
+    /// </summary>
+    public float GetSoundVolume()
+    {
+        return soundVolumePercent;
     }
 
     private void Update()
@@ -77,6 +98,6 @@ public class UiHoverScale : MonoBehaviour, IPointerEnterHandler, IPointerExitHan
     {
         if (clip == null || Camera.main == null) return;
 
-        AudioSource.PlayClipAtPoint(clip, Camera.main.transform.position, volume);
+        AudioSource.PlayClipAtPoint(clip, Camera.main.transform.position, volume * soundVolumePercent / 100f);
     }
 }

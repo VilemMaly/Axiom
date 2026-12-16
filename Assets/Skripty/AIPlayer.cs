@@ -87,6 +87,12 @@ public class AIPlayer : NetworkBehaviour
     // Vyřazená AI už nic nedělá
     private bool isDefeated;
 
+    /// <summary>Přišla už AI o všechny budovy?</summary>
+    public bool IsDefeated
+    {
+        get { return isDefeated; }
+    }
+
     // Výroba jedné chybějící jednotky
     private bool isProducing;
     private float productionDoneTime;
@@ -246,6 +252,10 @@ public class AIPlayer : NetworkBehaviour
             if (troop != null && troop.IsSpawned) troop.NetworkObject.Despawn();
         }
         group.MissingUnits.Clear();
+
+        // V bitvě na pozadí menu GameSpawner není, tam se nic neukončuje
+        GameSpawner gameSpawner = FindFirstObjectByType<GameSpawner>();
+        if (gameSpawner != null) gameSpawner.CheckSinglePlayerWin();
     }
 
     /// <summary>

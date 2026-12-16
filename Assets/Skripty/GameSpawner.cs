@@ -7,6 +7,8 @@ public class GameSpawner : NetworkBehaviour
 {
     private bool gameEnding;
     private bool isQuitting;
+    // true = druhý hráč není, hraje se jen proti AI. Nastavuje jen server.
+    private bool isPlayingAlone;
 
     public GameObject playerPrefab;
 
@@ -126,12 +128,33 @@ public class GameSpawner : NetworkBehaviour
         p1.GetComponent<NetworkObject>().SpawnAsPlayerObject(0);
         p1.GetComponent<BuildingInteractor>().lostGame += endGame;
 
-        // Druhý hráč v testu není připojený, takže jeho objekt nevytváříme
-        if (singlePlayer) return;
+        // Když druhý hráč není připojený (hra pro jednoho), jeho objekt nevytváříme
+        if (singlePlayer || NetworkManager.Singleton.ConnectedClientsIds.Count < 2)
+        {
+            isPlayingAlone = true;
+            return;
+        }
 
         var p2 = Instantiate(playerPrefab, spawn2.position, Quaternion.identity);
         p2.GetComponent<NetworkObject>().SpawnAsPlayerObject(1);
         p2.GetComponent<BuildingInteractor>().lostGame += endGame;
+    }
+
+    /// <summary>
+    /// Zavolá AIPlayer, když je vyřazen. Když hráč hraje sám a žádná AI už nezbývá, vyhrál.
+    /// </summary>
+    public void CheckSinglePlayerWin()
+    {
+        if (!IsServer || !isPlayingAlone) return;
+
+        AIPlayer[] aiPlayers = FindObjectsByType<AIPlayer>(FindObjectsSortMode.None);
+        foreach (AIPlayer aiPlayer in aiPlayers)
+        {
+            if (!aiPlayer.IsDefeated) return;
+        }
+
+        // Jako poražený se počítá hráč 1 (soupeř), takže vyhraje hráč 0 = host
+        endGame(1, GameEndReason.AllAiDefeated);
     }
 
     public void endGame(ulong lostPlayerId, GameEndReason reason)
@@ -227,6 +250,8 @@ public class GameSpawner : NetworkBehaviour
     {
         if (reason == GameEndReason.Surrender)
             return $"Hráč {lostPlayerNumber} se vzdal";
+        if (reason == GameEndReason.AllAiDefeated)
+            return "Všichni AI soupeři byli vyřazeni";
 
         return $"Hlavní budova hráče {lostPlayerNumber} byla zničena";
     }

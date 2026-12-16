@@ -16,15 +16,31 @@ public class MouseTroop : Troop, IGenericAttackerCallbacks
 
     public float GetAttackCooldown(float defaultCooldown) => AttackSpeed;
 
+    /// <summary>
+    /// Když jednotka přestane střílet, vypne animaci střelby.
+    /// </summary>
     public void OnAttackTargetChanged(Animator attackAnimator, IDamageable target)
     {
-        if (attackAnimator != null && !string.IsNullOrWhiteSpace(shootingAnimationBool))
-            attackAnimator.SetBool(shootingAnimationBool, target != null);
+        // S novým cílem se animace nezapíná – zbraň se ještě nabíjí
+        // a zpětný ráz by se přehrál bez výstřelu. Zapne ji až OnAttackAnimation.
+        if (target == null)
+            SetShootingAnimation(attackAnimator, false);
     }
 
+    /// <summary>
+    /// Volá se při každém skutečném výstřelu, na hostovi i na klientech.
+    /// </summary>
     public void OnAttackAnimation(Animator attackAnimator, IDamageable target)
     {
-        // Bool is controlled by the current target, not by the delayed shot effect RPC.
+        SetShootingAnimation(attackAnimator, true);
+    }
+
+    private void SetShootingAnimation(Animator attackAnimator, bool shooting)
+    {
+        if (attackAnimator == null || string.IsNullOrWhiteSpace(shootingAnimationBool))
+            return;
+
+        attackAnimator.SetBool(shootingAnimationBool, shooting);
     }
 
     [ServerRpc]
