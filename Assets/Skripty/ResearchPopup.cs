@@ -49,6 +49,12 @@ public class ResearchPopup : MonoBehaviour, UnityEngine.EventSystems.IPointerEnt
         get { return currentResearch; }
     }
 
+    /// <summary>Místo v mapě, kam se tlačítko vždy vrací.</summary>
+    public Vector2 HomePosition
+    {
+        get { return homePosition; }
+    }
+
     private void Awake()
     {
         if (iconButton != null)

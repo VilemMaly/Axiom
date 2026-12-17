@@ -78,7 +78,19 @@ public class ResearchUiController : NetworkBehaviour
 
         SpawnDoctrinePrefabs();
         inspectorUI.SetPlayerTechnology(playerTechnology);
+        AddEmptyClick();
+    }
 
+    /// <summary>
+    /// Přidá na pozadí research menu skript, který po kliknutí do prázdna zruší výběr.
+    /// </summary>
+    private void AddEmptyClick()
+    {
+        MainUI mainUI = GetComponent<MainUI>();
+        if (mainUI == null || mainUI.researchParent == null) return;
+
+        ResearchEmptyClick emptyClick = mainUI.researchParent.AddComponent<ResearchEmptyClick>();
+        emptyClick.Setup(inspectorUI);
     }
 
 
@@ -314,6 +326,8 @@ foreach (DoctrineDefinition doctrine in playerTechnology.Doctrines)
         ResearchPopup researchPopup = spawnedResearch.GetComponent<ResearchPopup>();
         researchPopup.Fill(research);
         researchPopup.Opened += inspectorUI.ClickResearch;
+        // Až po ClickResearch, aby už inspektor věděl, jestli je výzkum vybraný.
+        researchPopup.Opened += CenterResearch;
         researchPopup.Hovered += inspectorUI.HoverResearch;
 
         // Tlačítko jde odtáhnout jen kousek dál, než je délka čáry k výzkumu, na kterém závisí.
@@ -327,6 +341,20 @@ foreach (DoctrineDefinition doctrine in playerTechnology.Doctrines)
         researchPopup.SetHome(position, parentRect, maxDistance);
 
         researchPopups.Add(researchPopup);
+    }
+
+    /// <summary>
+    /// Po vybrání výzkumu posune mapu tak, aby byl uprostřed.
+    /// </summary>
+    private void CenterResearch(ResearchDefinition research)
+    {
+        // Druhé kliknutí výběr ruší, mapa pak zůstane, kde je.
+        if (!inspectorUI.IsResearchSelected(research)) return;
+
+        ResearchPopup popup = FindPopup(research);
+        if (popup == null || mapView == null) return;
+
+        mapView.MoveToCenter(popup.HomePosition);
     }
 
     /// <summary>

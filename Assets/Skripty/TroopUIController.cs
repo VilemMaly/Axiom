@@ -371,8 +371,8 @@ public class TroopUIController : MonoBehaviour
             Sprite troopSprite = GetTroopSprite(troopType);
             if (troopSprite != null)
             {
+                // Ikonu tu jen připravíme, ukáže ji až MouseMoved – jinak by blikla na staré pozici
                 hoverImage.sprite = troopSprite;
-                hoverImage.gameObject.SetActive(true);
                 SetHoverHint(string.Empty);
                 hovering = true;
                 currentTroopType = troopType;
@@ -386,6 +386,7 @@ public class TroopUIController : MonoBehaviour
         if (hovering)
         {
             hoverImage.transform.position = mousePosition;
+            hoverImage.gameObject.SetActive(true);
         }
     }
 

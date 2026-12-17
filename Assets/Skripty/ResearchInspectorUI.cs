@@ -113,6 +113,22 @@ public class ResearchInspectorUI : MonoBehaviour
     public void ClickResearch(ResearchDefinition value) { ToggleLock(value); FillInspector(value); }
     public void ClickUpgrade(UpgradeDefinition value) { ToggleLock(value); FillInspector(value); }
 
+    /// <summary>
+    /// Zruší výběr, inspektor pak zase reaguje na přejíždění myší.
+    /// </summary>
+    public void Deselect()
+    {
+        selectionLocked = false;
+    }
+
+    /// <summary>
+    /// Je tento výzkum vybraný kliknutím? (Platí i při prohlížení jeho vylepšení.)
+    /// </summary>
+    public bool IsResearchSelected(ResearchDefinition research)
+    {
+        return selectionLocked && currentResearch != null && currentResearch == research;
+    }
+
     private void ToggleLock(UnityEngine.Object value)
     {
         bool same = (selected == SelectedDefinition.Doctrine && currentDoctrine == value) ||

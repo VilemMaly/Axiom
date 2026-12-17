@@ -28,6 +28,42 @@ public class ResearchMapView : MonoBehaviour, IDragHandler, IScrollHandler
     [Tooltip("Jde mapu posouvat i tažením levým tlačítkem myši (na prázdném místě mapy).")]
     [SerializeField] private bool allowLeftDrag = true;
 
+    [Header("Posun na vybraný výzkum")]
+    [Tooltip("Zhruba za kolik sekund mapa dojede na vybraný výzkum. Větší číslo = pomalejší posun.")]
+    [SerializeField] private float centerTime = 0.4f;
+
+    private bool isCentering;
+    private Vector2 centerTarget;
+    private Vector2 centerVelocity;
+
+    /// <summary>
+    /// Začne mapu hladce posouvat, dokud nebude dané místo mapy uprostřed.
+    /// </summary>
+    public void MoveToCenter(Vector2 mapPosition)
+    {
+        if (content == null) return;
+
+        // Mapa se posune opačným směrem, než kde výzkum leží.
+        centerTarget = LimitPosition(-mapPosition * content.localScale.x);
+        centerVelocity = Vector2.zero;
+        isCentering = true;
+    }
+
+    private void Update()
+    {
+        if (!isCentering) return;
+
+        content.anchoredPosition = Vector2.SmoothDamp(content.anchoredPosition, centerTarget,
+            ref centerVelocity, centerTime, Mathf.Infinity, Time.unscaledDeltaTime);
+
+        // Skoro v cíli: přichytit přesně na místo a skončit.
+        if (Vector2.Distance(content.anchoredPosition, centerTarget) < 0.5f)
+        {
+            content.anchoredPosition = centerTarget;
+            isCentering = false;
+        }
+    }
+
     /// <summary>
     /// Vrátí mapu na střed a na výchozí přiblížení.
     /// </summary>
@@ -35,6 +71,7 @@ public class ResearchMapView : MonoBehaviour, IDragHandler, IScrollHandler
     {
         if (content == null) return;
 
+        isCentering = false;
         content.anchoredPosition = Vector2.zero;
         content.localScale = new Vector3(startZoom, startZoom, 1f);
     }
@@ -49,6 +86,9 @@ public class ResearchMapView : MonoBehaviour, IDragHandler, IScrollHandler
         bool middle = eventData.button == PointerEventData.InputButton.Middle;
         bool left = allowLeftDrag && eventData.button == PointerEventData.InputButton.Left;
         if (!middle && !left) return;
+
+        // Hráč posouvá mapu sám, automatický posun mu do toho nemluví.
+        isCentering = false;
 
         // Pozice kurzoru teď a v minulém snímku, převedené do souřadnic mapy.
         RectTransform area = (RectTransform)content.parent;
@@ -69,6 +109,8 @@ public class ResearchMapView : MonoBehaviour, IDragHandler, IScrollHandler
 
         float scroll = eventData.scrollDelta.y;
         if (scroll == 0f) return;
+
+        isCentering = false;
 
         float zoom = content.localScale.x;
         if (scroll > 0f)
@@ -93,8 +135,13 @@ public class ResearchMapView : MonoBehaviour, IDragHandler, IScrollHandler
     /// </summary>
     private void SetPosition(Vector2 position)
     {
+        content.anchoredPosition = LimitPosition(position);
+    }
+
+    private Vector2 LimitPosition(Vector2 position)
+    {
         position.x = Mathf.Clamp(position.x, -maxPan, maxPan);
         position.y = Mathf.Clamp(position.y, -maxPan, maxPan);
-        content.anchoredPosition = position;
+        return position;
     }
 }
